@@ -227,6 +227,13 @@ export function SalaryStepperDashboard({ pageType }: { pageType: PageType }) {
   }
 
   function lokasiForSalary(row: SalaryRow): "PJP" | "SP" | "PRIMA" {
+    if (pageType === "staff") {
+      const staffLok = String(row.lokasiKerja || company || session?.user?.lokasi || "").toUpperCase().trim();
+      if (staffLok === "SP" || staffLok === "PRIMA" || staffLok === "PJP") {
+        return staffLok as "PJP" | "SP" | "PRIMA";
+      }
+    }
+
     const fromAttendance = attendanceFor(row.karyawanId).lokasiCount;
     if (fromAttendance) {
       const ranked = (Object.entries(fromAttendance) as Array<["PJP" | "SP" | "PRIMA", number]>).sort(
@@ -387,12 +394,12 @@ export function SalaryStepperDashboard({ pageType }: { pageType: PageType }) {
           if (pageType === "staff") {
             const isStaff = departemen.includes("staff") || statusKaryawan.includes("staff");
             if (!isStaff) return false;
-            // Filter ketat lokasi Staff agar absensi lintas lokasi di endpoint bersama /api/gaji/filter tidak menarik karyawan perusahaan lain
+            // Filter ketat lokasi Staff: acuan utama entitas PT adalah lokasiDefault karyawan (bukan record lokasi lama dari mutasi/absensi)
             if (company) {
-              const rowLokasi = String(row.lokasi || row.karyawan?.lokasiDefault || "")
+              const staffCompany = String(row.karyawan?.lokasiDefault || row.lokasi || "")
                 .toUpperCase()
                 .trim();
-              return rowLokasi === company;
+              return staffCompany === company;
             }
             return true;
           }
@@ -405,7 +412,9 @@ export function SalaryStepperDashboard({ pageType }: { pageType: PageType }) {
           divisi: row.karyawan?.departemen || "-",
           statusKaryawan: row.karyawan?.statusKaryawan || row.karyawan?.status_karyawan || "-",
           gajiPokok: toNumber(row.gajiPokok || row.gaji_pokok),
-          lokasiKerja: row.lokasi || row.karyawan?.lokasiDefault || row.karyawan?.lokasiKerja || row.karyawan?.lokasi_kerja || "",
+          lokasiKerja: pageType === "staff"
+            ? (row.karyawan?.lokasiDefault || row.lokasi || "")
+            : (row.lokasi || row.karyawan?.lokasiDefault || row.karyawan?.lokasiKerja || row.karyawan?.lokasi_kerja || ""),
           statusPembayaran: row.statusPembayaran || row.status_pembayaran || "Belum Dibayar",
         }));
 
