@@ -48,11 +48,13 @@ type StaffStep1Props = {
   workflowStatus: WorkflowStatus;
   canGenerate: boolean;
   submitting: boolean;
-  handleGenerate: (selectedDivisions?: string[]) => void;
+  handleGenerate: (selectedDivisions?: string[], targetKaryawanIds?: string[]) => void;
   company: CompanyFilter;
   onCompanyChange: (value: CompanyFilter) => void;
   hasGeneratedRows?: boolean;
   onGoToStep2?: () => void;
+  selectedKaryawanIds: string[];
+  setSelectedKaryawanIds: React.Dispatch<React.SetStateAction<string[]>>;
 };
 
 export function StaffStep1Generate(props: StaffStep1Props) {
@@ -79,6 +81,8 @@ export function StaffStep1Generate(props: StaffStep1Props) {
     onCompanyChange,
     hasGeneratedRows = false,
     onGoToStep2,
+    selectedKaryawanIds,
+    setSelectedKaryawanIds,
   } = props;
 
   const staffRangeError = React.useMemo(() => {
@@ -232,15 +236,81 @@ export function StaffStep1Generate(props: StaffStep1Props) {
                   ).length
                 }
               </strong>{" "}
-              karyawan yang gajinya sudah berstatus <strong>&quot;Sudah Dibayar&quot;</strong> untuk periode ini.
+              karyawan yang gajinya sudah berstatus <strong>&quot;Sudah Dibayar&quot;</strong> untuk periode ini. Karyawan tersebut tidak akan diubah saat generate ulang.
             </AlertDescription>
           </Alert>
         )}
+
+      {pageType === "staff" && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground px-1 mt-4 mb-2">
+          <span>* Centang checkbox jika hanya ingin memproses karyawan tertentu. Kosongkan untuk memproses semua karyawan.</span>
+          <div className="flex items-center gap-2">
+            {filteredRows.length > 0 && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-xs px-2.5 bg-white border-zinc-300 hover:bg-zinc-100"
+                  onClick={() => {
+                    setSelectedKaryawanIds(filteredRows.map((r) => r.karyawanId));
+                  }}
+                >
+                  Pilih Semua ({filteredRows.length})
+                </Button>
+                {selectedKaryawanIds.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 text-xs px-2 text-zinc-600 hover:text-red-600 hover:bg-red-50"
+                    onClick={() => {
+                      setSelectedKaryawanIds([]);
+                    }}
+                  >
+                    Reset Pilihan
+                  </Button>
+                )}
+              </>
+            )}
+            {selectedKaryawanIds.length > 0 && (
+              <span className="font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                {selectedKaryawanIds.length} / {filteredRows.length} Terpilih
+              </span>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="mt-4 overflow-x-auto rounded-md border">
         <Table>
           <TableHeader>
             <TableRow>
+              {pageType === "staff" && (
+                <TableHead className="w-[100px]">
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      checked={
+                        filteredRows.length > 0 &&
+                        selectedKaryawanIds.length === filteredRows.length
+                          ? true
+                          : selectedKaryawanIds.length > 0
+                          ? "indeterminate"
+                          : false
+                      }
+                      onCheckedChange={(checked) => {
+                        if (checked) {
+                          setSelectedKaryawanIds(filteredRows.map((r) => r.karyawanId));
+                        } else {
+                          setSelectedKaryawanIds([]);
+                        }
+                      }}
+                      title="Pilih semua / hapus pilihan"
+                    />
+                    <span className="text-xs font-medium text-zinc-700">Pilih</span>
+                  </div>
+                </TableHead>
+              )}
               <TableHead>Nama</TableHead>
               <TableHead>Divisi</TableHead>
               {pageType === "staff" ? (
@@ -262,14 +332,14 @@ export function StaffStep1Generate(props: StaffStep1Props) {
           <TableBody>
             {loading && (
               <TableRow>
-                <TableCell colSpan={pageType === "staff" ? 4 : 8}>
+                <TableCell colSpan={pageType === "staff" ? 5 : 7}>
                   Memuat data...
                 </TableCell>
               </TableRow>
             )}
             {!loading && filteredRows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={pageType === "staff" ? 4 : 8}>
+                <TableCell colSpan={pageType === "staff" ? 5 : 7}>
                   Tidak ada data karyawan.
                 </TableCell>
               </TableRow>
@@ -277,16 +347,42 @@ export function StaffStep1Generate(props: StaffStep1Props) {
             {!loading &&
               filteredRows.map((row) => {
                 if (pageType === "staff") {
+                  const isPaid = (row.statusPembayaran || "").toLowerCase() === "dibayar";
+                  const isAlreadyInPhase2 = Boolean(row.isGenerated) && !isPaid;
+
                   return (
                     <TableRow key={row.karyawanId}>
+                      <TableCell className="text-center">
+                        <Checkbox
+                          checked={selectedKaryawanIds.includes(row.karyawanId)}
+                          onCheckedChange={(checked) => {
+                            if (checked) {
+                              setSelectedKaryawanIds((prev) => [...prev, row.karyawanId]);
+                            } else {
+                              setSelectedKaryawanIds((prev) =>
+                                prev.filter((id) => id !== row.karyawanId)
+                              );
+                            }
+                          }}
+                        />
+                      </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-medium">{row.nama}</span>
-                          {(row.statusPembayaran || "").toLowerCase() === "dibayar" && (
+                          {row.lokasiKerja && (
+                            <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-normal text-muted-foreground border-zinc-200">
+                              {row.lokasiKerja}
+                            </Badge>
+                          )}
+                          {isPaid ? (
                             <Badge className="border-emerald-300 bg-emerald-100 text-emerald-800 text-[10px] py-0 px-1.5 font-normal">
                               Sudah Dibayar
                             </Badge>
-                          )}
+                          ) : isAlreadyInPhase2 ? (
+                            <Badge className="border-blue-300 bg-blue-100 text-blue-800 text-[10px] py-0 px-1.5 font-normal">
+                              Sudah di Fase 2
+                            </Badge>
+                          ) : null}
                         </div>
                       </TableCell>
                       <TableCell>{row.divisi}</TableCell>
@@ -388,7 +484,7 @@ export function StaffStep1Generate(props: StaffStep1Props) {
           </Button>
         )}
         <Button
-          onClick={() => handleGenerate(selectedDivisions)}
+          onClick={() => handleGenerate(selectedDivisions, selectedKaryawanIds)}
           disabled={!canGenerate || submitting || Boolean(staffRangeError)}
           size="lg"
           className="w-full md:w-auto gap-2"
@@ -400,7 +496,9 @@ export function StaffStep1Generate(props: StaffStep1Props) {
             </>
           ) : (
             <>
-            Generate Gaji
+              {selectedKaryawanIds.length > 0
+                ? `Generate Gaji (${selectedKaryawanIds.length} Terpilih)`
+                : "Generate Gaji (Semua)"}
             </>
           )}
         </Button>

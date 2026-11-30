@@ -56,6 +56,8 @@ export type EstimatedRow = {
   divisi: string;
   statusKaryawan?: string;
   statusPembayaran?: string;
+  isGenerated?: boolean;
+  lokasiKerja?: string;
   gajiPokok: number;
   hadir?: number;
   setengahHari?: number;

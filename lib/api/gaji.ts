@@ -441,7 +441,8 @@ export const generateSalaryAPI = {
   generateStaffBulanan: async (
     periodeOrRange: string | { periodeAwal: string; periodeAkhir: string; periode?: string },
     divisi?: string[],
-    company: CompanyFilter = ""
+    company: CompanyFilter = "",
+    karyawanIds?: string[]
   ) => {
     const formData = new URLSearchParams()
     if (typeof periodeOrRange === "string") {
@@ -455,6 +456,9 @@ export const generateSalaryAPI = {
     }
     if (divisi && divisi.length > 0) {
       divisi.forEach((d) => formData.append('divisi', d))
+    }
+    if (karyawanIds && karyawanIds.length > 0) {
+      karyawanIds.forEach((id) => formData.append('karyawanIds', id))
     }
     
     const token = getAuthToken()

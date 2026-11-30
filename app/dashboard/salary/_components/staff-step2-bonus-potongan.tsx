@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/display/table";
 import { formatCurrency } from "@/lib/utils";
-import { ArrowRight, Settings } from "lucide-react";
+import { ArrowLeft, ArrowRight, Settings } from "lucide-react";
 import { NonStaffMasterDataFixDialog } from "./nonstaff-master-datafix-dialog";
 import {
   type SalaryRow,
@@ -27,7 +27,7 @@ type StaffStep2Props = {
   phase2ReadOnly: boolean;
   canPhase2Action: boolean;
   allInputDone: boolean;
-  setActiveStep: (step: 2 | 3) => void;
+  setActiveStep: (step: 1 | 2 | 3) => void;
   onMarkAllDone: () => void;
   onDataFixUpdated?: () => void;
 };
@@ -143,8 +143,18 @@ export function StaffStep2BonusPotongan(props: StaffStep2Props) {
         </Table>
       </div>
 
-      {allInputDone ? (
-        <div className="mt-4 flex justify-end pt-4 border-t">
+      <div className="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-4 border-t">
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          onClick={() => setActiveStep(1)}
+          className="w-full md:w-auto gap-2"
+        >
+          <ArrowLeft className="w-4 h-4" /> Kembali ke Fase 1
+        </Button>
+
+        {allInputDone ? (
           <Button
             onClick={() => setActiveStep(3)}
             disabled={!canPhase2Action}
@@ -154,10 +164,8 @@ export function StaffStep2BonusPotongan(props: StaffStep2Props) {
             Lanjut ke Export{" "}
             <ArrowRight className="w-4 h-4" />
           </Button>
-        </div>
-      ) : (
-        generatedRows.length > 0 && (
-          <div className="mt-4 flex justify-end pt-4 border-t">
+        ) : (
+          generatedRows.length > 0 && (
             <Button
               type="button"
               variant="outline"
@@ -168,9 +176,9 @@ export function StaffStep2BonusPotongan(props: StaffStep2Props) {
             >
               Tandai Semua Selesai (Tanpa Penyesuaian)
             </Button>
-          </div>
-        )
-      )}
+          )
+        )}
+      </div>
 
       <NonStaffMasterDataFixDialog
         isOpen={dataFixOpen}

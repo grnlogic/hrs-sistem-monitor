@@ -179,6 +179,7 @@ export function SalaryStepperDashboard({ pageType }: { pageType: PageType }) {
   const [inputsBySalaryId, setInputsBySalaryId] = useState<Record<string, SalaryInputState>>({});
   const [inputDoneBySalaryId, setInputDoneBySalaryId] = useState<Record<string, boolean>>({});
   const detailLoadedBySalaryIdRef = useRef<Record<string, boolean>>({});
+  const [selectedKaryawanIds, setSelectedKaryawanIds] = useState<string[]>([]);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [selectedSalaryId, setSelectedSalaryId] = useState("");
@@ -265,6 +266,8 @@ export function SalaryStepperDashboard({ pageType }: { pageType: PageType }) {
           divisi: employee.departemen,
           statusKaryawan: employee.statusKaryawan,
           statusPembayaran: existingGaji?.statusPembayaran,
+          isGenerated: Boolean(existingGaji),
+          lokasiKerja: employee.lokasiKerja,
           gajiPokok: employee.gajiPerBulan,
         };
       });
@@ -410,7 +413,7 @@ export function SalaryStepperDashboard({ pageType }: { pageType: PageType }) {
 
       if (mapped.length === 0) {
         setWorkflowStatus("DRAFT");
-        if (options?.autoAdvance ?? (isInitialLoadRef.current || activeStepRef.current !== 1)) {
+        if (options?.autoAdvance) {
           setActiveStep(1);
         }
         isInitialLoadRef.current = false;
@@ -455,8 +458,7 @@ export function SalaryStepperDashboard({ pageType }: { pageType: PageType }) {
 
       const allPaid = mapped.length > 0 && mapped.every((row) => (row.statusPembayaran || "").toLowerCase() === "dibayar");
       const allDone = mapped.length > 0 && mapped.every((row) => initialDone[row.id]);
-      const shouldAdvance =
-        options?.autoAdvance ?? (isInitialLoadRef.current || activeStepRef.current !== 1);
+      const shouldAdvance = options?.autoAdvance ?? false;
 
       if (allPaid) {
         setWorkflowStatus("EXPORTED");
@@ -489,7 +491,11 @@ export function SalaryStepperDashboard({ pageType }: { pageType: PageType }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, session?.accessToken, pageType, periodDependency, company]);
 
-  async function handleGenerate(selectedDivisions?: string[]) {
+  useEffect(() => {
+    setSelectedKaryawanIds([]);
+  }, [periodDependency, company, activeStep]);
+
+  async function handleGenerate(selectedDivisions?: string[], targetKaryawanIds?: string[]) {
     setSubmitting(true);
     setError("");
     setMessage("");
@@ -512,11 +518,25 @@ export function SalaryStepperDashboard({ pageType }: { pageType: PageType }) {
           throw new Error("Rentang periode gaji Staff maksimal 1 bulan.");
         }
 
-        await generateSalaryAPI.generateStaffBulanan(
+        const idsToProcess =
+          targetKaryawanIds && targetKaryawanIds.length > 0
+            ? targetKaryawanIds
+            : selectedKaryawanIds.length > 0
+            ? selectedKaryawanIds
+            : undefined;
+
+        const res = await generateSalaryAPI.generateStaffBulanan(
           { periodeAwal: staffStartDate, periodeAkhir: staffEndDate },
           selectedDivisions,
-          company
+          company,
+          idsToProcess
         );
+
+        const msg =
+          typeof res === "object" && res?.message
+            ? res.message
+            : "Generate gaji staff selesai.";
+        setMessage(msg);
       } else {
         if (!nonStaffStartDate || !nonStaffEndDate) {
           throw new Error("Tanggal mulai dan tanggal akhir wajib diisi.");
@@ -527,9 +547,9 @@ export function SalaryStepperDashboard({ pageType }: { pageType: PageType }) {
         }
 
         await generateSalaryAPI.generateNonStaffMingguan(periodRange.startDate, periodRange.endDate, undefined, undefined, undefined, company);
+        setMessage("Generate berhasil. Periode berpindah ke GENERATED.");
       }
 
-      setMessage("Generate berhasil. Periode berpindah ke GENERATED.");
       await loadGeneratedRows({ autoAdvance: true });
     } catch (err) {
       const text = err instanceof Error ? err.message : "Generate gagal.";
@@ -1009,6 +1029,8 @@ export function SalaryStepperDashboard({ pageType }: { pageType: PageType }) {
           onCompanyChange={setCompany}
           hasGeneratedRows={generatedRows.length > 0}
           onGoToStep2={() => setActiveStep(2)}
+          selectedKaryawanIds={selectedKaryawanIds}
+          setSelectedKaryawanIds={setSelectedKaryawanIds}
         />
       )}
 
