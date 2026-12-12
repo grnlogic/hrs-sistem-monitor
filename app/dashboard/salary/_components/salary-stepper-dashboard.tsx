@@ -76,8 +76,8 @@ function isStaffEmployee(row: EmployeeRow): boolean {
   const status = (row.statusKaryawan || "").toLowerCase();
   const divisi = (row.departemen || "").toLowerCase();
   if (status.includes("staff")) return true;
-  if (row.gajiPerBulan > 0 && row.gajiPerHari <= 0) return true;
-  return divisi.includes("staff");
+  if (divisi.includes("staff")) return true;
+  return Number(row.gajiPerBulan || 0) > 0;
 }
 
 function formatStaffDateLabel(dateString: string): string {
@@ -391,8 +391,10 @@ export function SalaryStepperDashboard({ pageType }: { pageType: PageType }) {
         .filter((row: any) => {
           const departemen = String(row.karyawan?.departemen || "").toLowerCase();
           const statusKaryawan = String(row.karyawan?.statusKaryawan || row.karyawan?.status_karyawan || "").toLowerCase();
+          const empGajiBulan = toNumber(row.karyawan?.gajiPerBulan ?? row.karyawan?.gaji_per_bulan);
+          const isStaff = departemen.includes("staff") || statusKaryawan.includes("staff") || empGajiBulan > 0;
+
           if (pageType === "staff") {
-            const isStaff = departemen.includes("staff") || statusKaryawan.includes("staff");
             if (!isStaff) return false;
             // Filter ketat lokasi Staff: acuan utama entitas PT adalah lokasiDefault karyawan (bukan record lokasi lama dari mutasi/absensi)
             if (company) {
@@ -403,7 +405,7 @@ export function SalaryStepperDashboard({ pageType }: { pageType: PageType }) {
             }
             return true;
           }
-          return !departemen.includes("staff") && !statusKaryawan.includes("staff");
+          return !isStaff;
         })
         .map((row: any) => ({
           id: String(row.id),
@@ -948,9 +950,12 @@ export function SalaryStepperDashboard({ pageType }: { pageType: PageType }) {
     <div className="space-y-6 p-6">
       <div className="rounded-lg border bg-card p-4">
         <h1 className="text-xl font-semibold">
-          {pageType === "staff" ? "Gaji Staff" : "Gaji Non-Staff"}
+          {pageType === "staff" ? "Penggajian Bulanan (Staff & Non-Staff Bulanan)" : "Gaji Non-Staff (Mingguan)"}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
+          {pageType === "staff"
+            ? "Mencakup Staff Kantor serta karyawan berstatus penggajian bulanan (Sales, Mandor, dll.) | "
+            : "Upah mingguan karyawan pabrik berdasarkan kehadiran harian | "}
           Status periode: <span className="font-semibold">{workflowStatus}</span> | Periode: <span className="font-semibold">{periodLabel}</span>
         </p>
       </div>

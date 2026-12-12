@@ -57,8 +57,9 @@ import ReactCrop, {
 import "react-image-crop/dist/ReactCrop.css";
 
 const statusOptions = [
-  { label: "Tetap", value: "TETAP" },
-  { label: "Kontrak", value: "KONTRAK" },
+  { label: "Aktif", value: "AKTIF" },
+  { label: "Non-Aktif", value: "NON_AKTIF" },
+  { label: "Cuti", value: "CUTI" },
 ];
 
 const roleOptions = [
@@ -84,7 +85,8 @@ function isStaffDepartment(divisi?: string): boolean {
   return (divisi || "").toLowerCase().includes("staff");
 }
 
-function inferTipeUpah(divisi?: string): TipeUpahPKB {
+function inferTipeUpah(divisi?: string, tipePenggajian?: string): TipeUpahPKB {
+  if (tipePenggajian === "BULANAN") return "per_bulan";
   const div = (divisi || "").toLowerCase();
   if (div.includes("staff")) return "per_bulan";
   if (div.includes("sales")) return "per_hari";
@@ -212,9 +214,9 @@ export default function NewEmployeePage() {
 
   // Form data (persistent across steps)
   const [formData, setFormData] = useState({
-    nik: "", namaLengkap: "", departemen: "", tanggalMasuk: "", gajiPerHari: "",
+    nik: "", namaLengkap: "", departemen: "", tipePenggajian: "HARIAN", tanggalMasuk: "", gajiPerHari: "",
     lokasiDefault: "",
-    statusKaryawan: "KONTRAK", roleKaryawan: "Karyawan", noHp: "", email: "", alamat: "",
+    statusKaryawan: "AKTIF", roleKaryawan: "Karyawan", noHp: "", email: "", alamat: "",
     noKtp: "", npwp: "", bpjsNominal: "",
     noBpjs: "",
     tempatLahir: "", tanggalLahir: "", jenisKelamin: "", statusPernikahan: "",
@@ -224,10 +226,17 @@ export default function NewEmployeePage() {
   });
 
   const updateField = (field: string, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFormData((prev) => {
+      const updated = { ...prev, [field]: value };
+      if (field === "departemen" && isStaffDepartment(value)) {
+        updated.tipePenggajian = "BULANAN";
+      }
+      return updated;
+    });
   };
 
-  const isStaffSelected = isStaffDepartment(formData.departemen);
+  const isStaffSelected =
+    formData.tipePenggajian === "BULANAN" || isStaffDepartment(formData.departemen);
 
   // ---- Photo handlers ----
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -304,7 +313,7 @@ export default function NewEmployeePage() {
     setError("");
     setPrintingPkb(true);
     const defaults = getDefaultPKBData();
-    const tipeUpah = inferTipeUpah(formData.departemen);
+    const tipeUpah = inferTipeUpah(formData.departemen, formData.tipePenggajian);
     const nominalUpah = getNominalUpahFromForm(formData.gajiPerHari, tipeUpah);
 
     const pkbData: PKBData = {
@@ -396,7 +405,7 @@ export default function NewEmployeePage() {
 
       // Save PKB data
       try {
-        const tipeUpah = inferTipeUpah(formData.departemen);
+        const tipeUpah = inferTipeUpah(formData.departemen, formData.tipePenggajian);
         const nominalUpah = getNominalUpahFromForm(formData.gajiPerHari, tipeUpah);
         const defaults = getDefaultPKBData();
         await employeeAPI.savePKB(newEmployee.id.toString(), {
@@ -584,6 +593,19 @@ export default function NewEmployeePage() {
                   </Select>
                 </div>
                 <div className="space-y-1.5">
+                  <Label className="text-sm">Sistem Penggajian *</Label>
+                  <Select
+                    value={formData.tipePenggajian}
+                    onValueChange={(v) => updateField("tipePenggajian", v)}
+                  >
+                    <SelectTrigger><SelectValue placeholder="Pilih sistem penggajian" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="BULANAN">Bulanan (Alur Staff / Bulanan)</SelectItem>
+                      <SelectItem value="HARIAN">Harian (Alur Non-Staff / Mingguan)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
                   <Label className="text-sm">Role Karyawan *</Label>
                   <Select value={formData.roleKaryawan} onValueChange={(v) => updateField("roleKaryawan", v)}>
                     <SelectTrigger><SelectValue placeholder="Pilih role" /></SelectTrigger>
@@ -599,7 +621,7 @@ export default function NewEmployeePage() {
                   <Input id="tanggalMasuk" type="date" value={formData.tanggalMasuk} onChange={(e) => updateField("tanggalMasuk", e.target.value)} />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor="gajiPerHari" className="text-sm">{isStaffSelected ? "Gaji Per Bulan *" : "Gaji Per Hari *"}</Label>
+                  <Label htmlFor="gajiPerHari" className="text-sm">{isStaffSelected ? "Gaji Pokok Per Bulan *" : "Gaji / Upah Per Hari *"}</Label>
                   <Input
                     id="gajiPerHari"
                     type="number"
@@ -623,7 +645,7 @@ export default function NewEmployeePage() {
                   </p>
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-sm">Status (Tetap/Kontrak) *</Label>
+                  <Label className="text-sm">Status Karyawan *</Label>
                   <Select value={formData.statusKaryawan} onValueChange={(v) => updateField("statusKaryawan", v)}>
                     <SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -831,7 +853,7 @@ export default function NewEmployeePage() {
                 setFormData({
                   nik: "", namaLengkap: "", departemen: "", tanggalMasuk: "", gajiPerHari: "",
                   lokasiDefault: "",
-                  statusKaryawan: "KONTRAK", roleKaryawan: "Karyawan", noHp: "", email: "", alamat: "",
+                  statusKaryawan: "AKTIF", roleKaryawan: "Karyawan", noHp: "", email: "", alamat: "",
                   noKtp: "", npwp: "", bpjsNominal: "",
                   noBpjs: "",
                   tempatLahir: "", tanggalLahir: "", jenisKelamin: "", statusPernikahan: "",

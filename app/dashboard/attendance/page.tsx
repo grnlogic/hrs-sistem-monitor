@@ -132,6 +132,7 @@ export default function AttendancePage() {
   const [departmentFilter, setDepartmentFilter] = useState("all");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
+  const [modalError, setModalError] = useState("");
   const [statsTab, setStatsTab] = useState<"today" | "all">("today");
   const [editingItem, setEditingItem] = useState<any>(null);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -379,11 +380,13 @@ export default function AttendancePage() {
       divisiKerjaKedua: existingRecord ? (existingRecord.divisiKerjaKedua || "") : "",
       allEmployeeRecords: item.records
     });
+    setModalError("");
     setShowEditModal(true);
   };
 
   const handleDateChangeInModal = (dateStr: string) => {
     if (!editingItem) return;
+    setModalError("");
     
     const existingRecord = editingItem.allEmployeeRecords.find((rec: any) => {
       return new Date(rec.tanggal).toLocaleDateString("en-CA") === dateStr;
@@ -407,11 +410,12 @@ export default function AttendancePage() {
     if (!editingItem) return;
 
     if (!editingItem.lokasi) {
-      setError("Lokasi absensi wajib dipilih sebelum menyimpan");
+      setModalError("Lokasi absensi wajib dipilih sebelum menyimpan");
       return;
     }
 
     try {
+      setModalError("");
       setIsLoading(true);
 
       let submitStatus = editingItem.status;
@@ -474,10 +478,11 @@ export default function AttendancePage() {
       }
 
       await fetchData();
+      setModalError("");
       setShowEditModal(false);
       setEditingItem(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Gagal mengupdate data absensi");
+      setModalError(err instanceof Error ? err.message : "Gagal mengupdate data absensi");
     } finally {
       setIsLoading(false);
     }
@@ -1122,14 +1127,15 @@ export default function AttendancePage() {
               </div>
             </div>
 
-            {error && (
-              <p className="mt-4 text-sm text-red-600">{error}</p>
+            {modalError && (
+              <p className="mt-4 text-sm text-red-600">{modalError}</p>
             )}
 
             <div className="flex gap-2 justify-end mt-6 border-t pt-4">
               <Button
                 variant="outline"
                 onClick={() => {
+                  setModalError("");
                   setShowEditModal(false);
                   setEditingItem(null);
                 }}

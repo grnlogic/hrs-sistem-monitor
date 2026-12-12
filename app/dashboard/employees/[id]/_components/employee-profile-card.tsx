@@ -83,11 +83,16 @@ export function EmployeeProfileCard({
                 {employee.name}
               </h2>
               <p className="text-lg text-zinc-600">{employee.position}</p>
-              <div className="flex items-center space-x-4 mt-2">
+              <div className="flex items-center space-x-3 mt-2 flex-wrap gap-y-1">
                 <span className="text-sm text-zinc-500">
                   NIK: {employee.nip}
                 </span>
                 {getStatusBadge(employee.status)}
+                {employee.isNonStaffBulanan && (
+                  <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                    Non-Staff (Bulanan)
+                  </span>
+                )}
               </div>
             </div>
 
@@ -126,7 +131,9 @@ export function EmployeeProfileCard({
               <div className="flex items-center space-x-2">
                 <span className="text-sm text-zinc-600">
                   Bergabung{" "}
-                  {new Date(employee.joinDate).toLocaleDateString("id-ID")}
+                  {employee.joinDate
+                    ? new Date(employee.joinDate).toLocaleDateString("id-ID")
+                    : "-"}
                 </span>
               </div>
               {leaveInfo && (

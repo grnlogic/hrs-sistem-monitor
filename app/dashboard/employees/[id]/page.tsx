@@ -328,9 +328,15 @@ export default function EmployeeDetailPage() {
           console.log("Tidak ada foto profil");
           return null;
         })(),
-        salary: karyawan.gajiPerHari
-          ? `Rp ${Number(karyawan.gajiPerHari).toLocaleString("id-ID")}`
-          : karyawan.salary || "-",
+        salary: Number(karyawan.gajiPerBulan || 0) > 0
+          ? `Rp ${Number(karyawan.gajiPerBulan).toLocaleString("id-ID")} / bulan`
+          : Number(karyawan.gajiPerHari || 0) > 0
+          ? `Rp ${Number(karyawan.gajiPerHari).toLocaleString("id-ID")} / hari`
+          : "-",
+        tipePenggajian: Number(karyawan.gajiPerBulan || 0) > 0 ? "Bulanan (Alur Staff)" : "Harian (Alur Non-Staff)",
+        isNonStaffBulanan:
+          Number(karyawan.gajiPerBulan || 0) > 0 &&
+          !String(karyawan.departemen || "").toLowerCase().includes("staff"),
         emergencyContact: {
           name: karyawan.namaKontakDarurat || "-",
           relation: karyawan.hubunganKontakDarurat || "-",

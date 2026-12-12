@@ -3,6 +3,7 @@
 import * as React from "react";
 import { Input } from "@/components/ui/form/input";
 import { Button } from "@/components/ui/form/button";
+import { Badge } from "@/components/ui/display/badge";
 import { CreatableCombobox } from "@/components/ui/form/creatable-combobox";
 import {
   Dialog,
@@ -239,8 +240,17 @@ export function StaffInputDialog(props: StaffInputDialogProps) {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>
-              {selectedSalary?.nama} - {selectedSalary?.divisi} - {periodLabel}
+            <DialogTitle className="flex items-center gap-2 flex-wrap text-base sm:text-lg">
+              <span>{selectedSalary?.nama}</span>
+              <span className="text-muted-foreground">-</span>
+              <span>{selectedSalary?.divisi}</span>
+              {pageType === "staff" && !String(selectedSalary?.divisi || "").toLowerCase().includes("staff") && (
+                <Badge className="border-amber-300 bg-amber-50 text-amber-800 text-xs font-normal">
+                  Non-Staff (Bulanan)
+                </Badge>
+              )}
+              <span className="text-muted-foreground">-</span>
+              <span className="text-sm font-normal text-muted-foreground">{periodLabel}</span>
             </DialogTitle>
             <DialogDescription>
               Pilih komponen dari Data Fix atau ketik nama komponen baru. Perubahan hanya tersimpan saat menekan Simpan.

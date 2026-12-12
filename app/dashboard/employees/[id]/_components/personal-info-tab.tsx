@@ -27,7 +27,9 @@ export function PersonalInfoTab({ employee, leaveInfo, totalPiutangAktif }: Pers
                 Tanggal Lahir
               </label>
               <p className="text-zinc-900">
-                {new Date(employee.birthDate).toLocaleDateString("id-ID")}
+                {employee.birthDate
+                  ? new Date(employee.birthDate).toLocaleDateString("id-ID")
+                  : "-"}
               </p>
             </div>
             <div>
@@ -38,7 +40,15 @@ export function PersonalInfoTab({ employee, leaveInfo, totalPiutangAktif }: Pers
             </div>
             <div>
               <label className="text-sm font-medium text-zinc-500">
-                Gaji Pokok
+                Sistem Penggajian
+              </label>
+              <p className="text-zinc-900 font-medium">
+                {employee.tipePenggajian || "-"}
+              </p>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-zinc-500">
+                Gaji Pokok / Upah
               </label>
               <p className="text-zinc-900">{employee.salary}</p>
             </div>

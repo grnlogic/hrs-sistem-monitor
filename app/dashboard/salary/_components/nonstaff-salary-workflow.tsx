@@ -87,13 +87,15 @@ function toPeriodKey(karyawanId: string, periodeAwal: string, periodeAkhir: stri
 }
 
 function isNonStaff(employee: EmployeeRow): boolean {
+  if (Number(employee.gajiPerBulan || 0) > 0) return false;
   const status = employee.statusKaryawan.toLowerCase();
   const divisi = employee.departemen.toLowerCase();
   if (status.includes("non")) return true;
   return !status.includes("staff") && !divisi.includes("staff");
 }
 
-function isNonStaffByLabels(statusKaryawan: string, departemen: string): boolean {
+function isNonStaffByLabels(statusKaryawan: string, departemen: string, gajiPerBulan?: number): boolean {
+  if (Number(gajiPerBulan || 0) > 0) return false;
   const status = statusKaryawan.toLowerCase();
   const divisi = departemen.toLowerCase();
   if (status.includes("non")) return true;
@@ -664,7 +666,8 @@ export function NonStaffSalaryWorkflow() {
         const departemen = String(item?.karyawan?.departemen || "-").toLowerCase();
         const statusKaryawan = String(item?.karyawan?.statusKaryawan || item?.karyawan?.status_karyawan || "-").toLowerCase();
 
-        const isNonStaffRecord = isNonStaffByLabels(statusKaryawan, departemen);
+        const empGajiBulan = toNumber(item?.karyawan?.gajiPerBulan ?? item?.karyawan?.gaji_per_bulan);
+        const isNonStaffRecord = isNonStaffByLabels(statusKaryawan, departemen, empGajiBulan);
         if (!karyawanId || !isNonStaffRecord) {
           return;
         }
@@ -786,7 +789,8 @@ export function NonStaffSalaryWorkflow() {
         const karyawanId = String(row.karyawan?.id || row.karyawanId || "");
         const departemen = String(row.karyawan?.departemen || "-");
         const statusKaryawan = String(row.karyawan?.statusKaryawan || row.karyawan?.status_karyawan || "-");
-        const isNonStaffRow = isNonStaffByLabels(statusKaryawan, departemen);
+        const empGajiBulan = toNumber(row.karyawan?.gajiPerBulan ?? row.karyawan?.gaji_per_bulan);
+        const isNonStaffRow = isNonStaffByLabels(statusKaryawan, departemen, empGajiBulan);
         if (!karyawanId || !isNonStaffRow) return;
 
         // BUG FIX: Hanya index row yang lokasinya sesuai company yang sedang diproses.

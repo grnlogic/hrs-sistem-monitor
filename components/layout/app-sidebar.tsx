@@ -108,16 +108,16 @@ const menuItems: MenuItem[] = [
 
 const gajiMenuItems: MenuItem[] = [
   {
-    title: "Gaji Staff",
+    title: "Gaji Staff & Bulanan",
     url: "/dashboard/salary/staff",
     icon: Banknote,
-    description: "Proses & Rekap Staff",
+    description: "Staff & Karyawan Bulanan",
   },
   {
     title: "Gaji Non-Staff",
     url: "/dashboard/salary/non-staff",
     icon: DollarSign,
-    description: "Proses & Rekap Non-Staff",
+    description: "Upah Mingguan Pabrik",
   },
   {
     title: "Rekapan Pembayaran",

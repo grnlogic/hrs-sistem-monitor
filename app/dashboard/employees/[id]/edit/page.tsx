@@ -38,8 +38,9 @@ import "react-image-crop/dist/ReactCrop.css";
 import { divisiAPI, MasterDivisiItem } from "@/lib/api/divisi";
 
 const statusOptions = [
-  { label: "Tetap", value: "TETAP" },
-  { label: "Kontrak", value: "KONTRAK" },
+  { label: "Aktif", value: "AKTIF" },
+  { label: "Non-Aktif", value: "NON_AKTIF" },
+  { label: "Cuti", value: "CUTI" },
 ];
 
 const maritalStatusOptions = [
@@ -114,10 +115,11 @@ function normalizeOptionValue(value: unknown, options: { value: string }[]): str
   return undefined;
 }
 
-function normalizeEmploymentStatusForForm(value: unknown): "TETAP" | "KONTRAK" {
+function normalizeEmploymentStatusForForm(value: unknown): "AKTIF" | "NON_AKTIF" | "CUTI" {
   const raw = String(value || "").trim().toUpperCase();
-  if (raw === "TETAP") return "TETAP";
-  return "KONTRAK";
+  if (raw === "NON_AKTIF" || raw === "NONAKTIF" || raw === "TIDAK_AKTIF") return "NON_AKTIF";
+  if (raw === "CUTI") return "CUTI";
+  return "AKTIF";
 }
 
 // Aspect ratio untuk foto profil (1:1 square)
@@ -163,6 +165,7 @@ export default function EditEmployeePage() {
   const [employeeData, setEmployeeData] = useState<any>(null);
   const [currentFotoUrl, setCurrentFotoUrl] = useState<string | null>(null);
   const [selectedDepartment, setSelectedDepartment] = useState("");
+  const [tipeGaji, setTipeGaji] = useState<"BULANAN" | "HARIAN">("HARIAN");
   const [salaryInput, setSalaryInput] = useState("");
   const [departmentOptions, setDepartmentOptions] = useState<{ label: string; value: string }[]>(defaultDepartmentOptions);
 
@@ -200,7 +203,12 @@ export default function EditEmployeePage() {
       setEmployeeData(karyawan);
       setSelectedDepartment(karyawan.departemen || "");
 
-      const initialSalary = isStaffDepartment(karyawan.departemen)
+      const isMonthly =
+        Number(karyawan.gajiPerBulan || 0) > 0 ||
+        isStaffDepartment(karyawan.departemen);
+      setTipeGaji(isMonthly ? "BULANAN" : "HARIAN");
+
+      const initialSalary = isMonthly
         ? Number(karyawan.gajiPerBulan || 0)
         : Number(karyawan.gajiPerHari || 0);
       setSalaryInput(initialSalary > 0 ? String(initialSalary) : "");
@@ -345,8 +353,9 @@ export default function EditEmployeePage() {
 
     const formData = new FormData(e.currentTarget);
     const departemen = formData.get("departemen") as string;
+    const sistemPenggajian = (formData.get("tipePenggajian") as string) || tipeGaji;
+    const isBulanan = sistemPenggajian === "BULANAN" || isStaffDepartment(departemen);
     const gajiInput = Number(formData.get("gajiPerHari") || 0);
-    const isStaffSelected = isStaffDepartment(departemen);
 
     const updateData = {
       nik: formData.get("nik") as string,
@@ -357,8 +366,8 @@ export default function EditEmployeePage() {
       departemen,
       lokasiDefault: (formData.get("lokasiDefault") as string) || "PJP",
       tanggalMasuk: formData.get("tanggalMasuk") as string,
-      gajiPerHari: isStaffSelected ? 0 : gajiInput,
-      gajiPerBulan: isStaffSelected ? gajiInput : null,
+      gajiPerHari: isBulanan ? 0 : gajiInput,
+      gajiPerBulan: isBulanan ? gajiInput : null,
       statusKaryawan: formData.get("statusKaryawan") as string,
       tempatLahir: formData.get("tempatLahir") || null,
       tanggalLahir: formData.get("tanggalLahir") || null,
@@ -631,7 +640,12 @@ export default function EditEmployeePage() {
                   name="departemen"
                   required
                   value={selectedDepartment}
-                  onValueChange={setSelectedDepartment}
+                  onValueChange={(val) => {
+                    setSelectedDepartment(val);
+                    if (isStaffDepartment(val)) {
+                      setTipeGaji("BULANAN");
+                    }
+                  }}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Pilih divisi" />
@@ -644,6 +658,28 @@ export default function EditEmployeePage() {
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="tipePenggajian">Sistem Penggajian *</Label>
+                <Select
+                  name="tipePenggajian"
+                  required
+                  value={tipeGaji}
+                  onValueChange={(val) => setTipeGaji(val as "BULANAN" | "HARIAN")}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Pilih sistem penggajian" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="BULANAN">Bulanan (Alur Staff / Bulanan)</SelectItem>
+                    <SelectItem value="HARIAN">Harian (Alur Non-Staff / Mingguan)</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-zinc-500">
+                  {tipeGaji === "BULANAN"
+                    ? "Karyawan masuk alur Gaji Staff Bulanan (walau divisi non-staff)."
+                    : "Karyawan masuk alur Non-Staff mingguan berdasar hari kerja."}
+                </p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="lokasiDefault">Lokasi PT *</Label>
@@ -701,7 +737,7 @@ export default function EditEmployeePage() {
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="gajiPerHari">{isStaffSelected ? "Gaji Per Bulan *" : "Gaji Per Hari *"}</Label>
+                <Label htmlFor="gajiPerHari">{tipeGaji === "BULANAN" ? "Gaji Pokok Per Bulan *" : "Gaji / Upah Per Hari *"}</Label>
                 <Input
                   id="gajiPerHari"
                   name="gajiPerHari"
@@ -709,7 +745,7 @@ export default function EditEmployeePage() {
                   required
                   value={salaryInput}
                   onChange={(e) => setSalaryInput(e.target.value)}
-                  placeholder={isStaffSelected ? "Contoh: 3500000" : "Contoh: 120000"}
+                  placeholder={tipeGaji === "BULANAN" ? "Contoh: 3500000" : "Contoh: 120000"}
                 />
               </div>
               <div className="space-y-2">

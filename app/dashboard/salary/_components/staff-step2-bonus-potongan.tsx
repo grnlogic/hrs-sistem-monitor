@@ -96,7 +96,16 @@ export function StaffStep2BonusPotongan(props: StaffStep2Props) {
               return (
                 <TableRow key={row.id}>
                   <TableCell>{row.nama}</TableCell>
-                  <TableCell>{row.divisi}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span>{row.divisi}</span>
+                      {!String(row.divisi || "").toLowerCase().includes("staff") && (
+                        <Badge className="border-amber-300 bg-amber-50 text-amber-800 text-[10px] py-0 px-1.5 font-normal">
+                          Non-Staff (Bulanan)
+                        </Badge>
+                      )}
+                    </div>
+                  </TableCell>
                   <TableCell>{formatCurrency(calc.gajiPokok)}</TableCell>
                   <TableCell>{formatCurrency(calc.totalBonus)}</TableCell>
                   <TableCell>{formatCurrency(calc.totalPotongan)}</TableCell>
