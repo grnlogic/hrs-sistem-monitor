@@ -40,6 +40,13 @@ type NonStaffStep2Props = {
   onMarkAllDone: () => void;
   /** Daftar nama karyawan yang di-skip ke Fase 2 karena statusnya sudah "Dibayar" di lokasi ini */
   paidSkippedEmployees: string[];
+  paidOtherLocationWarnings?: Array<{
+    karyawanId: string;
+    nama: string;
+    tanggal: string;
+    lokasi: string;
+    rekapId: string | null;
+  }>;
 };
 
 export function NonStaffStep2BonusPotongan(props: NonStaffStep2Props) {
@@ -53,6 +60,7 @@ export function NonStaffStep2BonusPotongan(props: NonStaffStep2Props) {
     setStep,
     onMarkAllDone,
     paidSkippedEmployees,
+    paidOtherLocationWarnings = [],
   } = props;
 
   const [isDataFixDialogOpen, setIsDataFixDialogOpen] = useState(false);
@@ -86,6 +94,24 @@ export function NonStaffStep2BonusPotongan(props: NonStaffStep2Props) {
               {paidSkippedEmployees.map((nama, idx) => (
                 <li key={idx} className="text-xs text-emerald-700">
                   {nama}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {/* Panel: daftar karyawan yang dilewati karena tanggal kerjanya sudah Dibayar di lokasi lain */}
+        {paidOtherLocationWarnings.length > 0 && (
+          <div className="rounded-md border border-amber-300 bg-amber-50 p-3">
+            <p className="text-xs font-semibold text-amber-900 mb-1.5">
+              {paidOtherLocationWarnings.length} data hari kerja dilewati — sudah berstatus{" "}
+              <span className="font-bold">Dibayar di lokasi lain</span>:
+            </p>
+            <ul className="list-disc list-inside space-y-0.5">
+              {paidOtherLocationWarnings.map((item, idx) => (
+                <li key={`${item.karyawanId}-${item.tanggal}-${idx}`} className="text-xs text-amber-800">
+                  {item.nama} ({item.tanggal}): sudah Dibayar di{" "}
+                  <span className="font-semibold">{item.lokasi}</span>
+                  {item.rekapId ? ` (Rekap #${item.rekapId})` : ""}
                 </li>
               ))}
             </ul>

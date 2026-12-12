@@ -312,6 +312,9 @@ export function NonStaffSalaryWorkflow() {
   const [isSignatureDialogOpen, setIsSignatureDialogOpen] = useState(false);
   // Daftar nama karyawan yang di-skip ke Fase 2 karena statusnya sudah "Dibayar"
   const [paidSkippedEmployees, setPaidSkippedEmployees] = useState<string[]>([]);
+  const [paidOtherLocationWarnings, setPaidOtherLocationWarnings] = useState<
+    Array<{ karyawanId: string; nama: string; tanggal: string; lokasi: string; rekapId: string | null }>
+  >([]);
 
   useEffect(() => {
     if (status === "authenticated" && session?.accessToken) {
@@ -850,6 +853,18 @@ export function NonStaffSalaryWorkflow() {
         }
       });
 
+      const skippedOtherDetails: Array<{
+        karyawanId: string;
+        nama: string;
+        tanggal: string;
+        lokasi: string;
+        rekapId: string | null;
+      }> =
+        typeof res === "object" && Array.isArray(res?.skippedPaidOtherLocationDetails)
+          ? res.skippedPaidOtherLocationDetails
+          : [];
+      const skippedOtherKaryawanIds = new Set(skippedOtherDetails.map((d) => String(d.karyawanId)));
+
       const missingEmployees: string[] = [];
       const localPaidSkipped: string[] = [];
       let fallbackUsedCount = 0;
@@ -873,13 +888,16 @@ export function NonStaffSalaryWorkflow() {
       });
       // Simpan ke state agar bisa ditampilkan di Fase 2
       setPaidSkippedEmployees(localPaidSkipped);
+      setPaidOtherLocationWarnings(skippedOtherDetails);
 
       const normalizedSnapshots: SnapshotRow[] = unpaidTargetReviewRows
         .map((review) => {
           const matchedRow = exactRowByKaryawanId[review.karyawanId] || fallbackRowByKaryawanId[review.karyawanId];
 
           if (!matchedRow) {
-            missingEmployees.push(review.nama);
+            if (!skippedOtherKaryawanIds.has(String(review.karyawanId))) {
+              missingEmployees.push(review.nama);
+            }
             return null;
           }
 
@@ -913,10 +931,6 @@ export function NonStaffSalaryWorkflow() {
         .filter((row): row is SnapshotRow => row !== null);
 
       if (normalizedSnapshots.length === 0) {
-        const skippedOtherDetails = (typeof res === "object" && Array.isArray(res?.skippedPaidOtherLocationDetails))
-          ? res.skippedPaidOtherLocationDetails
-          : [];
-
         if (skippedOtherDetails.length > 0) {
           const detailMessages = skippedOtherDetails.map((d: any) => {
             const rekapStr = d.rekapId ? `Rekap #${d.rekapId}` : "tanpa nomor rekap";
@@ -1061,6 +1075,9 @@ export function NonStaffSalaryWorkflow() {
       let msg = `Snapshot periode tersimpan untuk ${normalCount} karyawan.`;
       if (localPaidSkipped.length > 0) {
         msg += ` ${localPaidSkipped.length} karyawan berstatus Dibayar dilewati (tidak ditarik ke Fase 2).`;
+      }
+      if (skippedOtherDetails.length > 0) {
+        msg += ` ${skippedOtherDetails.length} data hari kerja dilewati karena sudah Dibayar di lokasi lain.`;
       }
       if (noAbsensiCount > 0) {
         msg += ` ${noAbsensiCount} karyawan dengan status "Tidak Ada Absensi" terdeteksi (perlu dicek).`;
@@ -1839,6 +1856,7 @@ export function NonStaffSalaryWorkflow() {
           setStep={setStep}
           onMarkAllDone={handleMarkAllDone}
           paidSkippedEmployees={paidSkippedEmployees}
+          paidOtherLocationWarnings={paidOtherLocationWarnings}
         />
       ) : null}
 

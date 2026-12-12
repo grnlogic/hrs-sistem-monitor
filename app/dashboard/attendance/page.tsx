@@ -500,7 +500,7 @@ export default function AttendancePage() {
       await fetchData();
       setDeleteConfirm(null);
     } catch (err) {
-      setError("Gagal menghapus data absensi");
+      setError(err instanceof Error ? err.message : "Gagal menghapus data absensi");
     } finally {
       setIsLoading(false);
     }
