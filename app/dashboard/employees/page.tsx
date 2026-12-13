@@ -1,26 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
 import { CompanySwitcher } from "@/components/layout/company-switcher";
 import type { CompanyFilter } from "@/lib/api/core";
-import { Button } from "@/components/ui/form/button";
-import { Input } from "@/components/ui/form/input";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/display/table";
-import { Badge } from "@/components/ui/display/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,39 +12,24 @@ import {
   DropdownMenuTrigger,
   DropdownMenuSeparator,
 } from "@/components/ui/overlay/dropdown-menu";
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/display/avatar";
-import {
-  Search,
-  Plus,
-  MoreHorizontal,
-  Eye,
-  Edit,
-  Trash2,
-  Users,
-  UserCheck,
-  UserX,
-  Building,
-} from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/form/select";
 import { getNamaPtByKode } from "@/lib/constants/perusahaan";
 import { employeeAPI } from "@/lib/api";
 import type { Employee } from "@/lib/types";
-import { Alert, AlertDescription } from "@/components/ui/feedback/alert";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/navigation/tabs";
-import { StatCard } from "./_components/StatCard";
 import { DeactivateDialog } from "./_components/DeactivateDialog";
 import { ExportDialog } from "./_components/ExportDialog";
 import { UnlockDialog } from "./_components/UnlockDialog";
+import {
+  PageHeader,
+  BentoGrid,
+  BentoTile,
+  StatTile,
+  StatusText,
+  Pager,
+  ErrorBanner,
+  LoadingSkeleton,
+} from "@/components/ui/hrd";
+
+const PAGE_SIZE = 12;
 
 export default function EmployeesPage() {
   const [employees, setEmployees] = useState<Employee[]>([]);
@@ -69,6 +37,7 @@ export default function EmployeesPage() {
   const [searchTerm, setSearchTerm] = useState("");
   const [departmentFilter, setDepartmentFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("Aktif");
+  const [page, setPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [avatarUrls, setAvatarUrls] = useState<{ [key: string]: string }>({});
@@ -103,7 +72,6 @@ export default function EmployeesPage() {
   useEffect(() => {
     fetchEmployees();
 
-    // Periksa cookie apakah akses sensitif sudah pernah dibuka sebelumnya (misal dalam 4 jam terakhir)
     const isUnlockedCookie = document.cookie
       .split("; ")
       .find((row) => row.startsWith("sensitive_data_unlocked="));
@@ -118,7 +86,6 @@ export default function EmployeesPage() {
     try {
       await employeeAPI.deactivate(employee.id.toString());
 
-      // Biarkan 3 detik loading pop up sebelum menutup dan memperbarui UI
       await new Promise((resolve) => setTimeout(resolve, 3000));
 
       setEmployees((prev) =>
@@ -155,9 +122,10 @@ export default function EmployeesPage() {
 
   useEffect(() => {
     filterEmployees();
+    setPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [employees, searchTerm, departmentFilter, statusFilter]);
 
-  // Function untuk load foto dengan authentication
   const loadAvatarWithAuth = async (employeeId: string, avatarUrl: string) => {
     const token = localStorage.getItem("token");
     if (!token || !avatarUrl) return;
@@ -190,8 +158,8 @@ export default function EmployeesPage() {
   const fetchEmployees = async () => {
     try {
       setIsLoading(true);
+      setError("");
       const data = await employeeAPI.getAll(company);
-      // Mapping data dari API ke struktur yang diharapkan frontend
       const mapped = data.map((emp: any) => ({
         id: emp.id,
         name: emp.namaLengkap || emp.name || "-",
@@ -201,25 +169,22 @@ export default function EmployeesPage() {
           String(emp.lokasiDefault || "").toUpperCase() === "SP"
             ? "SP"
             : String(emp.lokasiDefault || "").toUpperCase() === "PRIMA"
-            ? "PRIMA"
-            : "PJP",
+              ? "PRIMA"
+              : "PJP",
         position: emp.jabatan || emp.position || "-",
         status:
           emp.statusKaryawan === "AKTIF"
             ? "Aktif"
-            : (emp.statusKaryawan === "TIDAK_AKTIF" || emp.statusKaryawan === "NONAKTIF" || emp.statusKaryawan === "NON_AKTIF")
-            ? "Tidak Aktif"
-            : emp.statusKaryawan === "CUTI"
-            ? "Cuti"
-            : emp.statusKaryawan || emp.status || "-",
+            : emp.statusKaryawan === "TIDAK_AKTIF" ||
+                emp.statusKaryawan === "NONAKTIF" ||
+                emp.statusKaryawan === "NON_AKTIF"
+              ? "Tidak Aktif"
+              : emp.statusKaryawan === "CUTI"
+                ? "Cuti"
+                : emp.statusKaryawan || emp.status || "-",
         joinDate: emp.tanggalMasuk || emp.joinDate || null,
         email: emp.email || "-",
-        // Jika ada foto profil, gunakan endpoint foto dari backend
-        // Endpoint: GET /api/karyawan/{id}/foto
-        avatar: emp.fotoProfil
-          ? employeeAPI.getFotoUrl(emp.id.toString())
-          : null,
-        // tambahkan field lain jika perlu
+        avatar: emp.fotoProfil ? employeeAPI.getFotoUrl(emp.id.toString()) : null,
         emergencyContact: {
           name: emp.namaKontakDarurat || "-",
           relation: emp.hubunganKontakDarurat || "-",
@@ -227,7 +192,7 @@ export default function EmployeesPage() {
         },
       }));
       setEmployees(mapped);
-    } catch (err) {
+    } catch {
       setError("Gagal memuat data karyawan");
     } finally {
       setIsLoading(false);
@@ -238,7 +203,6 @@ export default function EmployeesPage() {
     return getNamaPtByKode(lokasi);
   };
 
-  // Load foto untuk semua karyawan setelah data dimuat
   useEffect(() => {
     if (employees.length > 0) {
       employees.forEach((employee) => {
@@ -268,9 +232,7 @@ export default function EmployeesPage() {
     }
 
     if (statusFilter !== "all") {
-      filtered = filtered.filter(
-        (employee) => employee.status === statusFilter
-      );
+      filtered = filtered.filter((employee) => employee.status === statusFilter);
     }
 
     setFilteredEmployees(filtered);
@@ -302,9 +264,7 @@ export default function EmployeesPage() {
   const verifySensitivePassword = async (password: string) => {
     const response = await fetch("/api/security/sensitive-access", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ password }),
     });
 
@@ -334,8 +294,7 @@ export default function EmployeesPage() {
     try {
       await verifySensitivePassword(unlockPassword.trim());
       setIsSensitiveUnlocked(true);
-      
-      // Simpan di cookies selama 4 jam agar tidak perlu sering-sering isi password
+
       const date = new Date();
       date.setTime(date.getTime() + 4 * 60 * 60 * 1000);
       document.cookie = `sensitive_data_unlocked=true;expires=${date.toUTCString()};path=/`;
@@ -358,10 +317,8 @@ export default function EmployeesPage() {
   const handlePreviewAllClick = () => {
     if (isSensitiveUnlocked) {
       setIsSensitiveUnlocked(false);
-      
-      // Hapus cookie jika user sengaja mengunci kembali
-      document.cookie = "sensitive_data_unlocked=;expires=Thu, 01 Jan 1970 00:00:00 UTC;path=/";
-
+      document.cookie =
+        "sensitive_data_unlocked=;expires=Thu, 01 Jan 1970 00:00:00 UTC;path=/";
       setSuccessMessage("Data sensitif berhasil dikunci kembali");
       setTimeout(() => setSuccessMessage(""), 5000);
       return;
@@ -379,38 +336,30 @@ export default function EmployeesPage() {
     setExportDialogOpen(true);
   };
 
-  const getStatusBadge = (status: string) => {
+  const renderStatus = (status: string) => {
     switch (status) {
       case "Aktif":
-        return <Badge className="bg-zinc-100 text-zinc-900">Aktif</Badge>;
+        return <StatusText tone="ok">Aktif</StatusText>;
       case "Tidak Aktif":
-        return <Badge variant="destructive">Tidak Aktif</Badge>;
+        return <StatusText tone="plain">Tidak aktif</StatusText>;
       case "Cuti":
-        return <Badge className="bg-zinc-100 text-zinc-800">Cuti</Badge>;
+        return <StatusText tone="warn">Cuti</StatusText>;
       default:
-        return <Badge variant="outline">{status}</Badge>;
+        return <StatusText tone="plain">{status}</StatusText>;
     }
   };
 
-  // Fungsi untuk export ke PDF
   const exportToPDF = async () => {
     try {
       const jsPDF = (await import("jspdf")).default;
       const autoTable = (await import("jspdf-autotable")).default;
 
       const doc = new jsPDF();
-
-      // Header
       doc.setFontSize(16);
       doc.text("Data Karyawan", 14, 15);
       doc.setFontSize(10);
-      doc.text(
-        `Diekspor pada: ${new Date().toLocaleDateString("id-ID")}`,
-        14,
-        25
-      );
+      doc.text(`Diekspor pada: ${new Date().toLocaleDateString("id-ID")}`, 14, 25);
 
-      // Mapping field names
       const fieldMapping: { [key: string]: string } = {
         name: "Nama",
         nip: "NIK",
@@ -423,12 +372,7 @@ export default function EmployeesPage() {
         emergencyContactPhone: "No. Telepon Darurat",
       };
 
-      // Prepare headers
-      const headers = selectedFields.map(
-        (field) => fieldMapping[field] || field
-      );
-
-      // Prepare data
+      const headers = selectedFields.map((field) => fieldMapping[field] || field);
       const data = filteredEmployees.map((employee) => {
         return selectedFields.map((field) => {
           switch (field) {
@@ -458,7 +402,6 @@ export default function EmployeesPage() {
         });
       });
 
-      // Generate table
       autoTable(doc, {
         head: [headers],
         body: data,
@@ -468,7 +411,6 @@ export default function EmployeesPage() {
         alternateRowStyles: { fillColor: [245, 245, 245] },
       });
 
-      // Save file
       doc.save(`data-karyawan-${new Date().toISOString().split("T")[0]}.pdf`);
     } catch (error) {
       console.error("Error exporting to PDF:", error);
@@ -476,12 +418,10 @@ export default function EmployeesPage() {
     }
   };
 
-  // Fungsi untuk export ke Excel
   const exportToExcel = async () => {
     try {
       const XLSX = await import("xlsx");
 
-      // Mapping field names
       const fieldMapping: { [key: string]: string } = {
         name: "Nama",
         nip: "NIK",
@@ -494,10 +434,8 @@ export default function EmployeesPage() {
         emergencyContactPhone: "No. Telepon Darurat",
       };
 
-      // Prepare data for Excel
       const data = filteredEmployees.map((employee) => {
         const row: { [key: string]: any } = {};
-
         selectedFields.forEach((field) => {
           const header = fieldMapping[field] || field;
           switch (field) {
@@ -534,18 +472,12 @@ export default function EmployeesPage() {
               row[header] = "-";
           }
         });
-
         return row;
       });
 
-      // Create workbook and worksheet
       const workbook = XLSX.utils.book_new();
       const worksheet = XLSX.utils.json_to_sheet(data);
-
-      // Add worksheet to workbook
       XLSX.utils.book_append_sheet(workbook, worksheet, "Data Karyawan");
-
-      // Save file
       XLSX.writeFile(
         workbook,
         `data-karyawan-${new Date().toISOString().split("T")[0]}.xlsx`
@@ -556,7 +488,6 @@ export default function EmployeesPage() {
     }
   };
 
-  // Handle export
   const handleExport = async () => {
     if (selectedFields.length === 0) {
       setError("Pilih minimal satu field untuk diekspor");
@@ -579,14 +510,12 @@ export default function EmployeesPage() {
     }
   };
 
-  // Handle field selection
   const handleFieldToggle = (field: string) => {
     setSelectedFields((prev) =>
       prev.includes(field) ? prev.filter((f) => f !== field) : [...prev, field]
     );
   };
 
-  // Available fields for export
   const availableFields = [
     { key: "name", label: "Nama Lengkap" },
     { key: "nip", label: "NIK" },
@@ -606,267 +535,277 @@ export default function EmployeesPage() {
     departments: [...new Set(employees.map((emp) => emp.department))].length,
   };
 
+  const totalPages = Math.max(1, Math.ceil(filteredEmployees.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedEmployees = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filteredEmployees.slice(start, start + PAGE_SIZE);
+  }, [filteredEmployees, safePage]);
+
+  const startIdx = filteredEmployees.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+  const endIdx = Math.min(safePage * PAGE_SIZE, filteredEmployees.length);
+
   if (isLoading) {
-    return (
-      <div className="flex flex-1 flex-col gap-4 p-4">
-        <div className="flex justify-center items-center h-64">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-zinc-900"></div>
-        </div>
-      </div>
-    );
+    return <LoadingSkeleton variant="table" />;
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">
-            Manajemen Karyawan
-          </h1>
-          <p className="text-muted-foreground">
-            Kelola data dan informasi karyawan
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <CompanySwitcher value={company} onChange={setCompany} />
-          <Button
-            variant={isSensitiveUnlocked ? "secondary" : "outline"}
-            onClick={handlePreviewAllClick}
-          >
-            {isSensitiveUnlocked ? "Kunci Data Sensitif" : "Preview All Data"}
-          </Button>
-          <ExportDialog
-            open={exportDialogOpen}
-            onOpenChange={setExportDialogOpen}
-            exportFormat={exportFormat}
-            onExportFormatChange={setExportFormat}
-            selectedFields={selectedFields}
-            onFieldToggle={handleFieldToggle}
-            availableFields={availableFields}
-            isExporting={isExporting}
-            onExport={handleExport}
-            onOpenDialog={handleOpenExportDialog}
-            isSensitiveUnlocked={isSensitiveUnlocked}
-            filteredCount={filteredEmployees.length}
-            totalCount={employees.length}
-          />
-          <Button asChild>
-            <a href="/dashboard/employees/new">
-              <Plus className="h-4 w-4 mr-2" />
-              Tambah Karyawan
-            </a>
-          </Button>
-        </div>
-      </div>
+    <div>
+      <PageHeader
+        title="Manajemen Karyawan"
+        description="Kelola data dan informasi karyawan"
+        actions={
+          <>
+            <CompanySwitcher value={company} onChange={setCompany} />
+            <button
+              type="button"
+              className="hrd-btn"
+              onClick={handlePreviewAllClick}
+            >
+              {isSensitiveUnlocked ? "Kunci data sensitif" : "Preview all data"}
+            </button>
+            <ExportDialog
+              open={exportDialogOpen}
+              onOpenChange={setExportDialogOpen}
+              exportFormat={exportFormat}
+              onExportFormatChange={setExportFormat}
+              selectedFields={selectedFields}
+              onFieldToggle={handleFieldToggle}
+              availableFields={availableFields}
+              isExporting={isExporting}
+              onExport={handleExport}
+              onOpenDialog={handleOpenExportDialog}
+              isSensitiveUnlocked={isSensitiveUnlocked}
+              filteredCount={filteredEmployees.length}
+              totalCount={employees.length}
+            />
+            <Link href="/dashboard/employees/new" className="hrd-btn primary">
+              Tambah karyawan
+            </Link>
+          </>
+        }
+      />
 
       {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
+        <div className="mb-3.5">
+          <ErrorBanner message={error} onRetry={fetchEmployees} />
+        </div>
       )}
 
       {successMessage && (
-        <Alert className="border-zinc-200 bg-zinc-50">
-          <AlertDescription className="text-zinc-900">
-            {successMessage}
-          </AlertDescription>
-        </Alert>
+        <div className="hrd-tile mb-3.5 border-[var(--ok)] text-[var(--ok)] text-[14px]">
+          {successMessage}
+        </div>
       )}
 
-      {/* Statistics Cards */}
-      <div className="grid gap-4 md:grid-cols-4">
-        <StatCard
-          title="Total Karyawan"
+      <BentoGrid>
+        <StatTile
+          span={3}
+          label="Total karyawan"
           value={employeeStats.total}
-          description="Semua karyawan"
-          icon={<Users className="h-4 w-4 text-muted-foreground" />}
+          note="Semua karyawan"
         />
-        <StatCard
-          title="Karyawan Aktif"
+        <StatTile
+          span={3}
+          label="Karyawan aktif"
           value={employeeStats.active}
-          description="Sedang bekerja"
-          icon={<UserCheck className="h-4 w-4 text-muted-foreground" />}
+          valueTone="ok"
+          note="Sedang bekerja"
         />
-        <StatCard
-          title="Tidak Aktif"
+        <StatTile
+          span={3}
+          label="Tidak aktif"
           value={employeeStats.inactive}
-          description="Tidak bekerja"
-          icon={<UserX className="h-4 w-4 text-muted-foreground" />}
+          note="Tidak bekerja"
         />
-        <StatCard
-          title="Departemen"
+        <StatTile
+          span={3}
+          label="Departemen"
           value={employeeStats.departments}
-          description="Total departemen"
-          icon={<Building className="h-4 w-4 text-muted-foreground" />}
+          note="Total departemen"
         />
-      </div>
 
-      {/* Main Content */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Daftar Karyawan</CardTitle>
-          <CardDescription>
-            Informasi lengkap semua karyawan perusahaan
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Tabs value={statusFilter} onValueChange={setStatusFilter} className="mb-6">
-            <TabsList>
-              <TabsTrigger value="Aktif">Karyawan Aktif</TabsTrigger>
-              <TabsTrigger value="Tidak Aktif">Karyawan Nonaktif</TabsTrigger>
-              <TabsTrigger value="Cuti">Cuti</TabsTrigger>
-              <TabsTrigger value="all">Semua Karyawan</TabsTrigger>
-            </TabsList>
-          </Tabs>
+        <BentoTile
+          span={12}
+          title="Daftar karyawan"
+          subtitle="Informasi lengkap semua karyawan perusahaan"
+        >
+          <div className="hrd-bar mb-3.5">
+            <div className="hrd-tabs" role="tablist">
+              {[
+                { key: "Aktif", label: "Karyawan aktif" },
+                { key: "Tidak Aktif", label: "Karyawan nonaktif" },
+                { key: "Cuti", label: "Cuti" },
+                { key: "all", label: "Semua karyawan" },
+              ].map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-current={statusFilter === tab.key ? "true" : undefined}
+                  onClick={() => setStatusFilter(tab.key)}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-          <div className="flex gap-4 mb-6">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-zinc-400" />
-              <Input
-                placeholder="Cari berdasarkan nama, NIP, atau email..."
+          <div className="hrd-bar mb-3.5">
+            <div className="grow">
+              <input
+                type="text"
+                className="hrd-input"
+                placeholder="Cari berdasarkan nama, NIP, atau email"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-10"
               />
             </div>
-            <Select
-              value={departmentFilter}
-              onValueChange={setDepartmentFilter}
-            >
-              <SelectTrigger className="w-[200px]">
-                <SelectValue placeholder="Departemen" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Semua Departemen</SelectItem>
+            <div>
+              <select
+                aria-label="Filter departemen"
+                className="hrd-select w-auto min-w-[180px]"
+                value={departmentFilter}
+                onChange={(e) => setDepartmentFilter(e.target.value)}
+              >
+                <option value="all">Semua departemen</option>
                 {[...new Set(employees.map((emp) => emp.department))].map(
                   (dept) => (
-                    <SelectItem key={dept} value={dept}>
+                    <option key={dept} value={dept}>
                       {dept}
-                    </SelectItem>
+                    </option>
                   )
                 )}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Table */}
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Karyawan</TableHead>
-                  <TableHead>NIK</TableHead>
-                  <TableHead>Posisi</TableHead>
-                  <TableHead>Departemen</TableHead>
-                  <TableHead>Lokasi</TableHead>
-                  <TableHead>Tanggal Masuk</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredEmployees.map((employee) => (
-                  <TableRow key={employee.id}>
-                    <TableCell>
-                      <div className="flex items-center space-x-3">
-                        <Avatar className="h-8 w-8">
-                          <AvatarImage
-                            src={avatarUrls[employee.id] || "/placeholder.svg"}
-                            alt={employee.name}
-                            onError={(e) => {
-                              // Jika gambar gagal dimuat, gunakan fallback
-                              const target = e.target as HTMLImageElement;
-                              target.src = "/placeholder.svg";
-                            }}
-                          />
-                          <AvatarFallback>
-                            {employee.name
-                              ? employee.name
-                                  .split(" ")
-                                  .map((n) => n[0])
-                                  .join("")
-                              : "?"}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <div className="font-medium">
-                            {isSensitiveUnlocked
-                              ? employee.name
-                              : maskName(employee.name)}
-                          </div>
-                          <div className="text-sm text-muted-foreground">
-                            {isSensitiveUnlocked
-                              ? employee.email
-                              : maskEmail(employee.email)}
-                          </div>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell className="font-mono">
-                      {isSensitiveUnlocked
-                        ? employee.nip
-                        : maskNIK(employee.nip)}
-                    </TableCell>
-                    <TableCell>{employee.position}</TableCell>
-                    <TableCell>{employee.department}</TableCell>
-                    <TableCell>{formatLokasiLabel(employee.lokasiDefault)}</TableCell>
-                    <TableCell>
-                      {new Date(employee.joinDate).toLocaleDateString("id-ID")}
-                    </TableCell>
-                    <TableCell>{getStatusBadge(employee.status)}</TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" className="h-8 w-8 p-0">
-                            <MoreHorizontal className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuLabel>Aksi</DropdownMenuLabel>
-                          <DropdownMenuItem asChild>
-                            <a href={`/dashboard/employees/${employee.id}`}>
-                              <Eye className="mr-2 h-4 w-4" />
-                              Lihat Detail
-                            </a>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem asChild>
-                            <a
-                              href={`/dashboard/employees/${employee.id}/edit`}
-                            >
-                              <Edit className="mr-2 h-4 w-4" />
-                              Edit Karyawan
-                            </a>
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem
-                            onClick={() => {
-                              promptDeactivateEmployee(employee);
-                            }}
-                            className="text-red-600"
-                            disabled={employee.status === "Tidak Aktif"}
-                          >
-                            <UserX className="mr-2 h-4 w-4" />
-                            Nonaktifkan
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-
-          {filteredEmployees.length === 0 && !isLoading && (
-            <div className="text-center py-8">
-              <p className="text-muted-foreground">
-                Tidak ada data karyawan yang ditemukan
-              </p>
+              </select>
             </div>
+          </div>
+
+          <div className="hrd-tbl">
+            <table>
+              <thead>
+                <tr>
+                  <th>Karyawan</th>
+                  <th>NIK</th>
+                  <th>Posisi</th>
+                  <th>Departemen</th>
+                  <th>Lokasi</th>
+                  <th>Tanggal masuk</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {paginatedEmployees.length === 0 ? (
+                  <tr className="empty-row">
+                    <td colSpan={8}>Tidak ada data karyawan yang ditemukan.</td>
+                  </tr>
+                ) : (
+                  paginatedEmployees.map((employee) => {
+                    const displayName = isSensitiveUnlocked
+                      ? employee.name
+                      : maskName(employee.name);
+                    const initials = employee.name
+                      ? employee.name
+                          .split(" ")
+                          .filter(Boolean)
+                          .slice(0, 2)
+                          .map((n) => n[0])
+                          .join("")
+                          .toUpperCase()
+                      : "?";
+
+                    return (
+                      <tr key={employee.id}>
+                        <td>
+                          <div className="hrd-who">
+                            <span className="hrd-avatar">
+                              {avatarUrls[employee.id] ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={avatarUrls[employee.id]}
+                                  alt={displayName}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                initials
+                              )}
+                            </span>
+                            <div>
+                              <b className="strong block">{displayName}</b>
+                              <span className="sub">
+                                {isSensitiveUnlocked
+                                  ? employee.email && employee.email !== "-"
+                                    ? employee.email
+                                    : employee.position
+                                  : maskEmail(employee.email) !== "-"
+                                    ? maskEmail(employee.email)
+                                    : employee.position}
+                              </span>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="mono">
+                          {isSensitiveUnlocked
+                            ? employee.nip
+                            : maskNIK(employee.nip)}
+                        </td>
+                        <td>{employee.position}</td>
+                        <td>{employee.department}</td>
+                        <td>{formatLokasiLabel(employee.lokasiDefault)}</td>
+                        <td>
+                          {employee.joinDate
+                            ? new Date(employee.joinDate).toLocaleDateString("id-ID")
+                            : "-"}
+                        </td>
+                        <td>{renderStatus(employee.status)}</td>
+                        <td>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <button type="button" className="hrd-btn sm">
+                                Aksi
+                              </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuLabel>Aksi</DropdownMenuLabel>
+                              <DropdownMenuItem asChild>
+                                <Link href={`/dashboard/employees/${employee.id}`}>
+                                  Lihat Detail
+                                </Link>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem asChild>
+                                <Link href={`/dashboard/employees/${employee.id}/edit`}>
+                                  Edit Karyawan
+                                </Link>
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onClick={() => promptDeactivateEmployee(employee)}
+                                className="text-[var(--danger)]"
+                                disabled={employee.status === "Tidak Aktif"}
+                              >
+                                Nonaktifkan
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {filteredEmployees.length > 0 && (
+            <Pager
+              page={safePage}
+              totalPages={totalPages}
+              summary={`Menampilkan ${startIdx}-${endIdx} dari ${filteredEmployees.length}`}
+              onPageChange={setPage}
+            />
           )}
-        </CardContent>
-      </Card>
+        </BentoTile>
+      </BentoGrid>
 
       <DeactivateDialog
         open={deactivateDialogOpen}

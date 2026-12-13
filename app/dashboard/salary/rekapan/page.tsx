@@ -5,6 +5,17 @@ import { CompanySwitcher } from "@/components/layout/company-switcher";
 import type { CompanyFilter } from "@/lib/api/core";
 import { Button } from "@/components/ui/form/button";
 import { Input } from "@/components/ui/form/input";
+import { Checkbox } from "@/components/ui/form/checkbox";
+import {
+  BentoGrid,
+  BentoTile,
+  EmptyState,
+  ErrorBanner,
+  LoadingSkeleton,
+  PageHeader,
+  StatTile,
+  Tag,
+} from "@/components/ui/hrd";
 import {
   Dialog,
   DialogContent,
@@ -13,49 +24,12 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/overlay/dialog";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/display/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/display/table";
-import { Badge } from "@/components/ui/display/badge";
 import { salaryAPI, generateSalaryAPI } from "@/lib/api";
 import {
   exportNonStaffSlipGabunganPdf,
   exportNonStaffRekapPdf,
 } from "@/lib/salary-slip-pdf";
 import { formatCurrency } from "@/lib/utils";
-import {
-  FileText,
-  Building2,
-  Calendar,
-  Users,
-  Coins,
-  RefreshCw,
-  Download,
-  Pencil,
-  Trash2,
-  AlertTriangle,
-  ChevronRight,
-  ArrowLeft,
-  Info,
-  CheckCircle2,
-  Plus,
-  Banknote,
-  FileBarChart2,
-  Eye,
-  EyeOff,
-} from "lucide-react";
 
 type RekapHeader = {
   id: string;
@@ -643,704 +617,674 @@ export default function RekapanPage() {
   const liveGajiBersih = Math.max(0, gajiPokokVal + liveTotalBonus - liveTotalPotonganOverall);
 
   return (
-    <div className="p-6 space-y-6 bg-zinc-50/50 min-h-[calc(100vh-4rem)]">
-      {/* Header Panel */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-6 rounded-2xl shadow-sm border border-zinc-100">
-        <div>
-          <div className="flex items-center gap-2">
+    <div className="space-y-4">
+      <PageHeader
+        title="Rekapan Pembayaran"
+        description={
+          selectedRekapId
+            ? `Detail rekapan periode ${
+                rekapDetail
+                  ? `${new Date(rekapDetail.periodeAwal).toLocaleDateString("id-ID")} - ${new Date(rekapDetail.periodeAkhir).toLocaleDateString("id-ID")}`
+                  : "..."
+              }`
+            : "Arsip batch rekapan pembayaran gaji non-staff per periode dan lokasi."
+        }
+        actions={
+          <>
             {selectedRekapId && (
-              <Button
-                variant="outline"
-                size="icon"
+              <button
+                type="button"
+                className="hrd-btn"
                 onClick={handleBackToList}
-                className="h-8 w-8 rounded-lg mr-1"
-                title="Kembali ke Daftar Rekapan"
               >
-                <ArrowLeft className="h-4 w-4" />
-              </Button>
+                Kembali
+              </button>
             )}
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900 flex items-center gap-2">
-              <FileText className="h-6 w-6 text-zinc-700" />
-              Rekapan Pembayaran Gaji
-            </h1>
-          </div>
-          <p className="text-sm text-zinc-500 mt-1">
-            {selectedRekapId
-              ? `Detail Rekapan Periode ${rekapDetail ? `${new Date(rekapDetail.periodeAwal).toLocaleDateString("id-ID")} - ${new Date(rekapDetail.periodeAkhir).toLocaleDateString("id-ID")}` : "..."}`
-              : "Daftar arsip batch rekapan pembayaran gaji non-staff per periode dan lokasi."}
-          </p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto justify-end">
-          {!selectedRekapId && (
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2">
-              <CompanySwitcher value={company} onChange={setCompany} />
-              <label className="flex items-center gap-2 text-xs font-semibold text-zinc-700 bg-zinc-100 hover:bg-zinc-200/80 p-2 px-3 rounded-xl cursor-pointer transition-colors select-none">
-                <input
-                  type="checkbox"
-                  checked={includeHidden}
-                  onChange={(e) => setIncludeHidden(e.target.checked)}
-                  className="rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500 h-4 w-4"
-                />
-                <EyeOff className="h-3.5 w-3.5 text-zinc-500" />
-                <span>Tampilkan yang disembunyikan</span>
-              </label>
-            </div>
-          )}
-          <Button
-            variant="outline"
-            size="icon"
-            onClick={() => (selectedRekapId ? fetchRekapDetail(selectedRekapId) : fetchRekapList())}
-            disabled={loading || loadingDetail}
-            className="h-9 w-9"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading || loadingDetail ? "animate-spin" : ""}`} />
-          </Button>
+            {!selectedRekapId && (
+              <>
+                <CompanySwitcher value={company} onChange={setCompany} />
+                <label className="hrd-check border border-[var(--line)] bg-[var(--surface)] px-3 py-2 min-h-[42px]">
+                  <Checkbox
+                    checked={includeHidden}
+                    onCheckedChange={(checked) => setIncludeHidden(Boolean(checked))}
+                  />
+                  <span>Tampilkan yang disembunyikan</span>
+                </label>
+              </>
+            )}
+            <button
+              type="button"
+              className="hrd-btn"
+              onClick={() =>
+                selectedRekapId
+                  ? fetchRekapDetail(selectedRekapId)
+                  : fetchRekapList()
+              }
+              disabled={loading || loadingDetail}
+            >
+              {loading || loadingDetail ? "Memuat..." : "Refresh"}
+            </button>
 
-          {/* Action Buttons for Rekap Detail */}
-          {selectedRekapId && rekapDetail && (
-            <>
-              {/* BUTTON 1: Rekap Ulang */}
-              <Button
-                variant="outline"
-                onClick={() => setConfirmingRekapUlang(true)}
-                className="gap-2 rounded-xl text-xs font-semibold border-zinc-200"
-              >
-                <RefreshCw className="h-3.5 w-3.5" />
-                Rekap Ulang
-              </Button>
+            {selectedRekapId && rekapDetail && (
+              <>
+                <button
+                  type="button"
+                  className="hrd-btn"
+                  onClick={() => setConfirmingRekapUlang(true)}
+                >
+                  Rekap Ulang
+                </button>
+                <button
+                  type="button"
+                  className="hrd-btn"
+                  onClick={handleExportRekapSemuaPdf}
+                  disabled={exportingRekapPdf}
+                >
+                  {exportingRekapPdf ? "Exporting..." : "Export Rekap Semua (PDF)"}
+                </button>
+                <button
+                  type="button"
+                  className="hrd-btn"
+                  onClick={handleExportRekapTerpilihPdf}
+                  disabled={
+                    selectedGajiIds.length === 0 || exportingRekapTerpilihPdf
+                  }
+                  title={
+                    selectedGajiIds.length === 0
+                      ? "Pilih karyawan di tabel terlebih dahulu untuk mengexport rekap terpilih"
+                      : `Export PDF untuk ${selectedGajiIds.length} karyawan terpilih`
+                  }
+                >
+                  {exportingRekapTerpilihPdf
+                    ? "Exporting..."
+                    : `Export Rekap Terpilih${selectedGajiIds.length > 0 ? ` (${selectedGajiIds.length})` : ""}`}
+                </button>
+                <button
+                  type="button"
+                  className="hrd-btn primary"
+                  onClick={handleGeneratePdfSlips}
+                  disabled={exportingPdf}
+                >
+                  {exportingPdf ? "Membuat PDF..." : "Generate Ulang Slip PDF"}
+                </button>
+                <button
+                  type="button"
+                  className="hrd-btn"
+                  onClick={handleGeneratePdfSlipsTerpilih}
+                  disabled={
+                    selectedGajiIds.length === 0 || exportingSlipsTerpilih
+                  }
+                  title={
+                    selectedGajiIds.length === 0
+                      ? "Pilih karyawan di tabel terlebih dahulu untuk membuat slip terpilih"
+                      : `Generate slip PDF untuk ${selectedGajiIds.length} karyawan terpilih`
+                  }
+                >
+                  {exportingSlipsTerpilih
+                    ? "Membuat Slip..."
+                    : `Generate Slip Terpilih${selectedGajiIds.length > 0 ? ` (${selectedGajiIds.length})` : ""}`}
+                </button>
+              </>
+            )}
+          </>
+        }
+      />
 
-              {/* BUTTON 2: Export Rekap Semua (PDF) */}
-              <Button
-                variant="outline"
-                onClick={handleExportRekapSemuaPdf}
-                disabled={exportingRekapPdf}
-                className="gap-2 rounded-xl text-xs font-semibold border-zinc-200 text-zinc-700 hover:bg-zinc-50"
-              >
-                <FileBarChart2 className="h-3.5 w-3.5" />
-                {exportingRekapPdf ? "Exporting..." : "Export Rekap Semua (PDF)"}
-              </Button>
-
-              {/* BUTTON 2B: Export Rekap Terpilih (PDF) */}
-              <Button
-                variant="outline"
-                onClick={handleExportRekapTerpilihPdf}
-                disabled={selectedGajiIds.length === 0 || exportingRekapTerpilihPdf}
-                className="gap-2 rounded-xl text-xs font-semibold border-amber-300 bg-amber-50/60 text-amber-900 hover:bg-amber-100 disabled:opacity-40"
-                title={
-                  selectedGajiIds.length === 0
-                    ? "Pilih karyawan di tabel terlebih dahulu untuk mengexport rekap terpilih"
-                    : `Export PDF untuk ${selectedGajiIds.length} karyawan terpilih`
-                }
-              >
-                <FileBarChart2 className="h-3.5 w-3.5 text-amber-700" />
-                {exportingRekapTerpilihPdf
-                  ? "Exporting..."
-                  : `Export Rekap Terpilih (PDF)${selectedGajiIds.length > 0 ? ` (${selectedGajiIds.length})` : ""}`}
-              </Button>
-
-              {/* BUTTON 3: Generate Ulang Slip PDF */}
-              <Button
-                onClick={handleGeneratePdfSlips}
-                disabled={exportingPdf}
-                className="gap-2 bg-zinc-900 text-white hover:bg-zinc-800 rounded-xl text-xs font-semibold shadow-sm"
-              >
-                <Download className="h-3.5 w-3.5" />
-                {exportingPdf ? "Membuat PDF..." : "Generate Ulang Slip PDF"}
-              </Button>
-
-              {/* BUTTON 3B: Generate Slip Terpilih (PDF) */}
-              <Button
-                onClick={handleGeneratePdfSlipsTerpilih}
-                disabled={selectedGajiIds.length === 0 || exportingSlipsTerpilih}
-                className="gap-2 bg-amber-700 text-white hover:bg-amber-800 rounded-xl text-xs font-semibold shadow-sm disabled:opacity-40"
-                title={
-                  selectedGajiIds.length === 0
-                    ? "Pilih karyawan di tabel terlebih dahulu untuk membuat slip terpilih"
-                    : `Generate slip PDF untuk ${selectedGajiIds.length} karyawan terpilih`
-                }
-              >
-                <Download className="h-3.5 w-3.5" />
-                {exportingSlipsTerpilih
-                  ? "Membuat Slip..."
-                  : `Generate Slip Terpilih (PDF)${selectedGajiIds.length > 0 ? ` (${selectedGajiIds.length})` : ""}`}
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Alert Messages */}
-      {errorMsg && (
-        <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm flex items-center gap-2">
-          <Info className="h-4 w-4 shrink-0" />
-          <span>{errorMsg}</span>
-        </div>
-      )}
+      {errorMsg && <ErrorBanner message={errorMsg} />}
       {successMsg && (
-        <div className="p-4 bg-green-50 border border-green-200 text-green-700 rounded-xl text-sm flex items-center gap-2">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{successMsg}</span>
-        </div>
+        <section
+          role="status"
+          className="hrd-tile border-l-2 border-l-[var(--ok)]"
+        >
+          <p className="text-[14px] text-[var(--ink)]">{successMsg}</p>
+        </section>
       )}
 
-      {/* Main Content View */}
       {!selectedRekapId ? (
-        /* Card Grid View for Rekapan Batches */
-        <div className="space-y-4">
-          {loading ? (
-            <div className="py-20 text-center text-zinc-400">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-zinc-900 mx-auto mb-3"></div>
-              <p className="text-sm font-medium">Memuat data rekapan pembayaran...</p>
-            </div>
-          ) : rekapanList.length === 0 ? (
-            <Card className="border-dashed border-2 border-zinc-200 bg-white">
-              <CardContent className="py-16 text-center text-zinc-400 flex flex-col items-center justify-center gap-2">
-                <FileText className="h-10 w-10 text-zinc-300" />
-                <p className="font-semibold text-zinc-600 text-sm">Belum Ada Rekapan Pembayaran</p>
-                <p className="text-xs text-zinc-400">
-                  Rekapan pembayaran akan muncul secara otomatis di sini setelah proses simpan rekapan di eksekusi.
-                </p>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        loading ? (
+          <LoadingSkeleton variant="cards" />
+        ) : rekapanList.length === 0 ? (
+          <EmptyState
+            title="Belum Ada Rekapan Pembayaran"
+            description="Rekapan pembayaran akan muncul secara otomatis di sini setelah proses simpan rekapan dieksekusi."
+          />
+        ) : (
+          <BentoTile span={12}>
+            <div className="hrd-cards grid-cols-[repeat(auto-fill,minmax(310px,1fr))]">
               {rekapanList.map((rekap) => {
                 const isHidden = Boolean(rekap.hidden);
                 return (
-                  <Card
+                  <article
                     key={rekap.id}
                     onClick={() => handleSelectRekap(rekap)}
-                    className={`rounded-2xl shadow-sm transition-all cursor-pointer group overflow-hidden ${
-                      isHidden
-                        ? "bg-zinc-100/70 border-dashed border-zinc-300 opacity-75 hover:opacity-100"
-                        : "bg-white border-zinc-100 hover:shadow-md"
+                    className={`hrd-card min-w-0 cursor-pointer ${
+                      isHidden ? "border-dashed opacity-75" : ""
                     }`}
                   >
-                    <CardHeader className="p-5 pb-3 border-b border-zinc-50 bg-zinc-50/40 flex flex-row items-center justify-between space-y-0">
-                      <div className="space-y-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <Badge className="bg-zinc-900 text-white hover:bg-zinc-900 text-[10px] font-bold px-2.5 py-0.5 rounded-full">
-                            {rekap.lokasi}
-                          </Badge>
-                          <span className="text-xs font-semibold text-zinc-500">
-                            #{rekap.id}
-                          </span>
-                          {isHidden && (
-                            <Badge variant="outline" className="bg-amber-100/90 text-amber-900 border-amber-300 text-[10px] font-semibold flex items-center gap-1 px-2 py-0">
-                              <EyeOff className="h-3 w-3" />
-                              Disembunyikan
-                            </Badge>
-                          )}
-                        </div>
-                        <CardTitle className="text-base font-bold text-zinc-900 group-hover:text-amber-600 transition-colors pt-1">
-                          {new Date(rekap.periodeAwal).toLocaleDateString("id-ID", {
-                            day: "numeric",
-                            month: "short",
-                          })}{" "}
-                          -{" "}
-                          {new Date(rekap.periodeAkhir).toLocaleDateString("id-ID", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })}
-                        </CardTitle>
-                      </div>
-                      <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                        {isHidden ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={(e) => handleToggleHide(e, rekap.id, true)}
-                            className="h-7 text-[11px] gap-1 text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border-emerald-200 rounded-lg px-2"
-                            title="Tampilkan Kembali"
-                          >
-                            <Eye className="h-3.5 w-3.5 text-emerald-600" />
-                            <span>Tampilkan lagi</span>
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={(e) => handleToggleHide(e, rekap.id, false)}
-                            className="h-7 w-7 text-zinc-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                            title="Sembunyikan Rekapan"
-                          >
-                            <EyeOff className="h-4 w-4" />
-                          </Button>
+                    <div className="top items-center">
+                      <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                        <Tag>{rekap.lokasi}</Tag>
+                        <span className="text-[14px] text-[var(--ink2)] tabular-nums">
+                          #{rekap.id}
+                        </span>
+                        {isHidden && (
+                          <Tag className="border-[var(--warn)] text-[var(--warn)]">
+                            Disembunyikan
+                          </Tag>
                         )}
-                        <ChevronRight className="h-5 w-5 text-zinc-400 group-hover:translate-x-1 transition-transform ml-1" />
                       </div>
-                    </CardHeader>
+                      <div
+                        className="shrink-0"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <button
+                          type="button"
+                          className="hrd-btn sm"
+                          onClick={(e) => handleToggleHide(e, rekap.id, isHidden)}
+                        >
+                          {isHidden ? "Tampilkan" : "Sembunyikan"}
+                        </button>
+                      </div>
+                    </div>
 
-                  <CardContent className="p-5 space-y-4">
-                    <div className="grid grid-cols-2 gap-3 text-xs">
-                      <div className="p-2.5 bg-zinc-50 rounded-xl border border-zinc-100">
-                        <p className="text-[10px] font-semibold uppercase text-zinc-400">Total Karyawan</p>
-                        <p className="font-bold text-zinc-800 text-sm mt-0.5 flex items-center gap-1.5">
-                          <Users className="h-3.5 w-3.5 text-zinc-500" />
-                          {rekap.jumlahKaryawan} Orang
+                    <h3 className="text-[18px] font-bold leading-snug text-[var(--ink)]">
+                      {new Date(rekap.periodeAwal).toLocaleDateString("id-ID", {
+                        day: "numeric",
+                        month: "short",
+                      })}{" "}
+                      -{" "}
+                      {new Date(rekap.periodeAkhir).toLocaleDateString(
+                        "id-ID",
+                        {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        }
+                      )}
+                    </h3>
+
+                    <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3 border-y border-[var(--line)] py-3">
+                      <div className="min-w-0">
+                        <p className="text-[14px] text-[var(--ink2)]">
+                          Total karyawan
+                        </p>
+                        <p className="mt-0.5 text-[18px] font-bold tabular-nums text-[var(--ink)]">
+                          {rekap.jumlahKaryawan} orang
                         </p>
                       </div>
-                      <div className="p-2.5 bg-amber-50/60 rounded-xl border border-amber-100">
-                        <p className="text-[10px] font-semibold uppercase text-amber-700">Total Nominal</p>
-                        <p className="font-bold text-amber-900 text-sm mt-0.5 flex items-center gap-1">
-                          <Coins className="h-3.5 w-3.5 text-amber-600" />
+                      <div className="min-w-0">
+                        <p className="text-[14px] text-[var(--ink2)]">
+                          Total nominal
+                        </p>
+                        <p className="mt-0.5 text-[18px] font-bold tabular-nums text-[var(--ink)] break-words">
                           {formatCurrency(rekap.totalNominal)}
                         </p>
                       </div>
                     </div>
 
-                    <div className="text-[11px] text-zinc-500 space-y-1 pt-1 border-t border-zinc-50">
-                      <p className="flex items-center justify-between">
-                        <span>Dibuat oleh:</span>
-                        <span className="font-semibold text-zinc-700">{rekap.dibuatOleh}</span>
+                    <div className="space-y-1 text-[14px] text-[var(--ink2)]">
+                      <p className="flex items-baseline justify-between gap-3 min-w-0">
+                        <span className="shrink-0">Dibuat oleh</span>
+                        <span className="font-medium text-[var(--ink)] text-right break-words min-w-0">
+                          {rekap.dibuatOleh}
+                        </span>
                       </p>
-                      <p className="flex items-center justify-between">
-                        <span>Diketahui oleh:</span>
-                        <span className="font-semibold text-zinc-700">{rekap.diketahuiOleh}</span>
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-            </div>
-          )}
-        </div>
-      ) : (
-        /* Detail View for Selected Rekapan Batch */
-        <div className="space-y-6">
-          {loadingDetail || !rekapDetail ? (
-            <div className="py-20 text-center text-zinc-400">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-zinc-900 mx-auto mb-3"></div>
-              <p className="text-sm font-medium">Memuat detail rekapan...</p>
-            </div>
-          ) : (
-            <>
-              {/* Rekapan Summary Box */}
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <Card className="border-none shadow-sm bg-white">
-                  <CardContent className="p-4 flex items-center gap-3">
-                    <div className="p-2.5 bg-zinc-100 rounded-xl text-zinc-700">
-                      <Building2 className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase text-zinc-400">Perusahaan / Lokasi</p>
-                      <p className="text-base font-bold text-zinc-900">{rekapDetail.lokasi}</p>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card className="border-none shadow-sm bg-white">
-                  <CardContent className="p-4 flex items-center gap-3">
-                    <div className="p-2.5 bg-blue-50 rounded-xl text-blue-600">
-                      <Calendar className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase text-zinc-400">Rentang Periode</p>
-                      <p className="text-xs font-bold text-zinc-900">
-                        {new Date(rekapDetail.periodeAwal).toLocaleDateString("id-ID")} -{" "}
-                        {new Date(rekapDetail.periodeAkhir).toLocaleDateString("id-ID")}
+                      <p className="flex items-baseline justify-between gap-3 min-w-0">
+                        <span className="shrink-0">Diketahui oleh</span>
+                        <span className="font-medium text-[var(--ink)] text-right break-words min-w-0">
+                          {rekap.diketahuiOleh}
+                        </span>
                       </p>
                     </div>
-                  </CardContent>
-                </Card>
-
-                <Card className="border-none shadow-sm bg-white">
-                  <CardContent className="p-4 flex items-center gap-3">
-                    <div className="p-2.5 bg-indigo-50 rounded-xl text-indigo-600">
-                      <Users className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase text-zinc-400">Jumlah Karyawan</p>
-                      <p className="text-base font-bold text-zinc-900">{rekapDetail.jumlahKaryawan} Orang</p>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                <Card className="border-none shadow-sm bg-gradient-to-tr from-amber-50 to-yellow-50">
-                  <CardContent className="p-4 flex items-center gap-3">
-                    <div className="p-2.5 bg-amber-100 rounded-xl text-amber-700">
-                      <Coins className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <p className="text-[10px] font-semibold uppercase text-amber-700">Total Nominal Gaji</p>
-                      <p className="text-base font-bold text-amber-950">{formatCurrency(rekapDetail.totalNominal)}</p>
-                    </div>
-                  </CardContent>
-                </Card>
-              </div>
-
-              {/* Rekapan Financial Summary Cards Panel */}
-              {(() => {
-                const sumHariEfektif = rekapDetail.gaji.reduce((s, g) => s + Number(g.totalHariEfektif || 0), 0);
-                const sumPokok = rekapDetail.gaji.reduce((s, g) => s + Number(g.gajiPokok || g.totalGaji || 0), 0);
-                const sumBonus = rekapDetail.gaji.reduce((s, g) => s + Number(g.bonus || 0), 0);
-                const sumBruto = sumPokok + sumBonus;
-                const sumBersih = rekapDetail.gaji.reduce((s, g) => s + Number(g.totalGajiBersih || 0), 0);
-                const sumPinjaman = rekapDetail.gaji.reduce((s, g) => {
-                  let cicilan = 0;
-                  if (Array.isArray(g.piutangCicilan) && g.piutangCicilan.length > 0) {
-                    cicilan = Number(g.piutangCicilan[0].jumlahDipotong || 0);
-                  }
-                  return s + cicilan;
-                }, 0);
-
-                return (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-                    <Card className="rounded-2xl border border-zinc-200/80 bg-white shadow-sm">
-                      <CardContent className="p-4">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Total Gaji Pokok</p>
-                        <p className="text-lg font-extrabold text-zinc-900 mt-1">{formatCurrency(sumPokok)}</p>
-                        <p className="text-[10px] text-zinc-400 mt-0.5">{sumHariEfektif} Hari Efektif</p>
-                      </CardContent>
-                    </Card>
-
-                    <Card className="rounded-2xl border border-emerald-200 bg-emerald-50/40 shadow-sm">
-                      <CardContent className="p-4">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">Total Semua Bonus</p>
-                        <p className="text-lg font-extrabold text-emerald-900 mt-1">+{formatCurrency(sumBonus)}</p>
-                        <p className="text-[10px] text-emerald-600 mt-0.5">Akumulasi Seluruh Item Bonus</p>
-                      </CardContent>
-                    </Card>
-
-                    <Card className="rounded-2xl border-2 border-amber-300 bg-amber-50/80 shadow-sm">
-                      <CardContent className="p-4">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-amber-900">Total Gaji Bruto</p>
-                        <p className="text-lg font-extrabold text-amber-950 mt-1">{formatCurrency(sumBruto)}</p>
-                        <p className="text-[10px] font-semibold text-amber-800 mt-0.5">(Gaji Pokok + Total Bonus)</p>
-                      </CardContent>
-                    </Card>
-
-                    <Card className="rounded-2xl border border-rose-200 bg-rose-50/40 shadow-sm">
-                      <CardContent className="p-4">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-rose-800">Rekapan Pinjaman</p>
-                        <p className="text-lg font-extrabold text-rose-900 mt-1">{formatCurrency(sumPinjaman)}</p>
-                        <p className="text-[10px] text-rose-600 mt-0.5">Total Cicilan Piutang</p>
-                      </CardContent>
-                    </Card>
-
-                    <Card className="rounded-2xl border border-zinc-900 bg-zinc-900 text-white shadow-sm">
-                      <CardContent className="p-4">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-300">Total Upah Diterima</p>
-                        <p className="text-lg font-extrabold text-white mt-1">{formatCurrency(sumBersih)}</p>
-                        <p className="text-[10px] text-zinc-400 mt-0.5">Gaji Bersih Setelah Potongan</p>
-                      </CardContent>
-                    </Card>
-                  </div>
+                  </article>
                 );
-              })()}
+              })}
+            </div>
+          </BentoTile>
+        )
+      ) : loadingDetail || !rekapDetail ? (
+        <LoadingSkeleton variant="detail" />
+      ) : (
+        <BentoGrid>
+          <StatTile
+            span={3}
+            size="sm"
+            label="Perusahaan / Lokasi"
+            value={rekapDetail.lokasi}
+          />
+          <StatTile
+            span={3}
+            size="sm"
+            label="Rentang Periode"
+            value={`${new Date(rekapDetail.periodeAwal).toLocaleDateString(
+              "id-ID"
+            )} - ${new Date(rekapDetail.periodeAkhir).toLocaleDateString(
+              "id-ID"
+            )}`}
+          />
+          <StatTile
+            span={3}
+            size="sm"
+            label="Jumlah Karyawan"
+            value={`${rekapDetail.jumlahKaryawan} orang`}
+          />
+          <StatTile
+            span={3}
+            size="sm"
+            tone="accent"
+            label="Total Nominal Gaji"
+            value={formatCurrency(rekapDetail.totalNominal)}
+          />
 
-              {/* Employee Payroll Records Table */}
-              <Card className="rounded-2xl border-zinc-100 shadow-sm overflow-hidden bg-white">
-                <CardHeader className="p-5 border-b border-zinc-100 bg-zinc-50/50 flex flex-row items-center justify-between">
-                  <div>
-                    <CardTitle className="text-base font-bold text-zinc-900">Rincian Gaji Karyawan</CardTitle>
-                    <CardDescription className="text-xs text-zinc-500">
-                      Kelola absensi harian, bonus/potongan, dan nominal gaji per karyawan pada rekapan ini.
-                    </CardDescription>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {selectedGajiIds.length > 0 && (
-                      <Badge variant="outline" className="bg-amber-100 text-amber-900 border-amber-300 text-xs font-semibold px-2.5 py-0.5">
-                        {selectedGajiIds.length} dipilih
-                      </Badge>
-                    )}
-                    <span className="text-xs font-semibold bg-zinc-100 text-zinc-600 px-3 py-1 rounded-full">
-                      {rekapDetail.gaji.length} Baris Data
-                    </span>
-                  </div>
-                </CardHeader>
+          {(() => {
+            const sumHariEfektif = rekapDetail.gaji.reduce(
+              (s, g) => s + Number(g.totalHariEfektif || 0),
+              0
+            );
+            const sumPokok = rekapDetail.gaji.reduce(
+              (s, g) => s + Number(g.gajiPokok || g.totalGaji || 0),
+              0
+            );
+            const sumBonus = rekapDetail.gaji.reduce(
+              (s, g) => s + Number(g.bonus || 0),
+              0
+            );
+            const sumBruto = sumPokok + sumBonus;
+            const sumBersih = rekapDetail.gaji.reduce(
+              (s, g) => s + Number(g.totalGajiBersih || 0),
+              0
+            );
+            const sumPinjaman = rekapDetail.gaji.reduce((s, g) => {
+              let cicilan = 0;
+              if (
+                Array.isArray(g.piutangCicilan) &&
+                g.piutangCicilan.length > 0
+              ) {
+                cicilan = Number(g.piutangCicilan[0].jumlahDipotong || 0);
+              }
+              return s + cicilan;
+            }, 0);
 
-                {/* Legend Keterangan Badge Absensi */}
-                <div className="px-5 py-2.5 bg-zinc-50/80 border-b border-zinc-100 flex flex-wrap items-center gap-4 text-xs text-zinc-600">
-                  <span className="font-semibold text-zinc-700">Keterangan Badge Absensi:</span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="bg-emerald-100 text-emerald-800 text-[10px] font-bold px-1.5 py-0.5 rounded">1</span>
-                    <span>Hadir (1 Hari)</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="bg-amber-100 text-amber-800 text-[10px] font-bold px-1.5 py-0.5 rounded">0.5</span>
-                    <span>Setengah Hari</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="bg-purple-100 text-purple-900 border border-purple-300 text-[10px] font-bold px-1.5 py-0.5 rounded">2</span>
-                    <span className="font-medium text-purple-950">Hadir + Lembur (2 Hari)</span>
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="bg-rose-100 text-rose-800 text-[10px] font-bold px-1.5 py-0.5 rounded">0</span>
-                    <span>Tidak Hadir / Off</span>
-                  </span>
-                </div>
+            return (
+              <>
+                <StatTile
+                  span={3}
+                  size="sm"
+                  label="Total Gaji Pokok"
+                  value={formatCurrency(sumPokok)}
+                  note={`${sumHariEfektif} hari efektif`}
+                />
+                <StatTile
+                  span={3}
+                  size="sm"
+                  label="Total Semua Bonus"
+                  value={`+${formatCurrency(sumBonus)}`}
+                  valueTone="ok"
+                  note="Akumulasi seluruh item bonus"
+                />
+                <StatTile
+                  span={2}
+                  size="sm"
+                  label="Total Bruto"
+                  value={formatCurrency(sumBruto)}
+                  note="Pokok + bonus"
+                />
+                <StatTile
+                  span={2}
+                  size="sm"
+                  label="Rekapan Pinjaman"
+                  value={formatCurrency(sumPinjaman)}
+                  valueTone="warn"
+                  note="Total cicilan"
+                />
+                <StatTile
+                  span={2}
+                  size="sm"
+                  label="Total Upah Diterima"
+                  value={formatCurrency(sumBersih)}
+                  note="Gaji bersih"
+                />
+              </>
+            );
+          })()}
 
-                <CardContent className="p-0 overflow-x-auto">
-                  <Table>
-                    <TableHeader className="bg-zinc-50/70">
-                      <TableRow>
-                        <TableHead className="w-10 text-center py-3.5 px-3">
+          <BentoTile
+            span={12}
+            title="Rincian Gaji Karyawan"
+            topRight={
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedGajiIds.length > 0 && (
+                  <Tag className="border-[var(--warn)] text-[var(--warn)]">
+                    {selectedGajiIds.length} dipilih
+                  </Tag>
+                )}
+                <Tag>{rekapDetail.gaji.length} baris data</Tag>
+              </div>
+            }
+          >
+            <p className="mb-3 text-[14px] text-[var(--ink2)]">
+              Kelola absensi harian, bonus/potongan, dan nominal gaji per karyawan pada rekapan ini.
+            </p>
+
+            <div className="mb-4 flex flex-wrap items-center gap-3 border border-[var(--line)] bg-[var(--sunken)] px-3 py-2 text-[14px] text-[var(--ink2)]">
+              <span className="font-medium text-[var(--ink)]">
+                Keterangan absensi:
+              </span>
+              <Tag className="border-[var(--ok)] text-[var(--ok)]">
+                1 = Hadir
+              </Tag>
+              <Tag className="border-[var(--warn)] text-[var(--warn)]">
+                0.5 = Setengah Hari
+              </Tag>
+              <Tag className="border-[var(--accent)] text-[var(--accent)]">
+                2 = Hadir + Lembur
+              </Tag>
+              <Tag className="border-[var(--danger)] text-[var(--danger)]">
+                0 = Tidak Hadir / Off
+              </Tag>
+            </div>
+
+            <div className="hrd-tbl">
+              <table>
+                <thead>
+                  <tr>
+                    <th className="w-10">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 cursor-pointer align-middle"
+                        checked={Boolean(
+                          rekapDetail.gaji.length > 0 &&
+                            selectedGajiIds.length === rekapDetail.gaji.length
+                        )}
+                        ref={(el) => {
+                          if (el) {
+                            el.indeterminate =
+                              selectedGajiIds.length > 0 &&
+                              selectedGajiIds.length < rekapDetail.gaji.length;
+                          }
+                        }}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedGajiIds(
+                              rekapDetail.gaji.map((g) => g.id)
+                            );
+                          } else {
+                            setSelectedGajiIds([]);
+                          }
+                        }}
+                        title={
+                          selectedGajiIds.length === rekapDetail.gaji.length
+                            ? "Batal pilih semua"
+                            : "Pilih semua karyawan"
+                        }
+                      />
+                    </th>
+                    <th>Karyawan &amp; Divisi</th>
+                    <th>Absensi Harian</th>
+                    <th className="right tabular-nums">Hari Efektif</th>
+                    <th className="right tabular-nums">Gaji Pokok</th>
+                    <th className="right tabular-nums">Bonus</th>
+                    <th className="right tabular-nums">Gaji Bruto</th>
+                    <th className="right tabular-nums">Potongan</th>
+                    <th className="right tabular-nums">Gaji Bersih</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rekapDetail.gaji.map((gajiItem) => {
+                    const pokVal = Number(
+                      gajiItem.gajiPokok || gajiItem.totalGaji || 0
+                    );
+                    const bonVal = Number(gajiItem.bonus || 0);
+                    const brutoVal = pokVal + bonVal;
+                    const isSelected = selectedGajiIds.includes(gajiItem.id);
+
+                    return (
+                      <tr
+                        key={gajiItem.id}
+                        className={isSelected ? "sel" : ""}
+                      >
+                        <td>
                           <input
                             type="checkbox"
-                            className="rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500 h-4 w-4 cursor-pointer align-middle"
-                            checked={
-                              Boolean(rekapDetail.gaji.length > 0 && selectedGajiIds.length === rekapDetail.gaji.length)
-                            }
-                            ref={(el) => {
-                              if (el) {
-                                el.indeterminate =
-                                  selectedGajiIds.length > 0 &&
-                                  selectedGajiIds.length < rekapDetail.gaji.length;
-                              }
-                            }}
+                            className="h-4 w-4 cursor-pointer align-middle"
+                            checked={isSelected}
                             onChange={(e) => {
-                              if (e.target.checked) {
-                                setSelectedGajiIds(rekapDetail.gaji.map((g) => g.id));
-                              } else {
-                                setSelectedGajiIds([]);
-                              }
+                              const id = gajiItem.id;
+                              setSelectedGajiIds((prev) =>
+                                e.target.checked
+                                  ? [...prev, id]
+                                  : prev.filter((x) => x !== id)
+                              );
                             }}
-                            title={
-                              selectedGajiIds.length === rekapDetail.gaji.length
-                                ? "Batal pilih semua"
-                                : "Pilih semua karyawan"
-                            }
                           />
-                        </TableHead>
-                        <TableHead className="font-semibold text-xs py-3.5">Karyawan & Divisi</TableHead>
-                        <TableHead className="font-semibold text-xs py-3.5">Absensi Harian</TableHead>
-                        <TableHead className="font-semibold text-xs py-3.5 text-center">Hari Efektif</TableHead>
-                        <TableHead className="font-semibold text-xs py-3.5 text-right">Gaji Pokok</TableHead>
-                        <TableHead className="font-semibold text-xs py-3.5 text-right">Bonus</TableHead>
-                        <TableHead className="font-semibold text-xs py-3.5 text-right font-bold text-amber-900 bg-amber-50/50">Gaji Bruto</TableHead>
-                        <TableHead className="font-semibold text-xs py-3.5 text-right">Potongan</TableHead>
-                        <TableHead className="font-semibold text-xs py-3.5 text-right">Gaji Bersih</TableHead>
-                        <TableHead className="w-16 text-center"></TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {rekapDetail.gaji.map((gajiItem) => {
-                        const pokVal = Number(gajiItem.gajiPokok || gajiItem.totalGaji || 0);
-                        const bonVal = Number(gajiItem.bonus || 0);
-                        const brutoVal = pokVal + bonVal;
-                        const isSelected = selectedGajiIds.includes(gajiItem.id);
-
-                        return (
-                        <TableRow
-                          key={gajiItem.id}
-                          className={isSelected ? "bg-amber-50/50 hover:bg-amber-50/70 transition-colors" : "hover:bg-zinc-50/50"}
-                        >
-                          {/* Row Checkbox */}
-                          <TableCell className="align-top py-4 text-center px-3">
-                            <input
-                              type="checkbox"
-                              className="rounded border-zinc-300 text-zinc-900 focus:ring-zinc-500 h-4 w-4 cursor-pointer align-middle"
-                              checked={isSelected}
-                              onChange={(e) => {
-                                const id = gajiItem.id;
-                                setSelectedGajiIds((prev) =>
-                                  e.target.checked ? [...prev, id] : prev.filter((x) => x !== id)
-                                );
-                              }}
-                            />
-                          </TableCell>
-
-                          {/* Karyawan Name & Division */}
-                          <TableCell className="align-top py-4">
-                            <div>
-                              <p className="font-bold text-zinc-900 text-sm">
-                                {gajiItem.karyawan?.namaLengkap || "Karyawan"}
-                              </p>
-                              <p className="text-xs text-zinc-500">
-                                {gajiItem.karyawan?.departemen || "-"}
-                              </p>
-                            </div>
-                          </TableCell>
-
-                          {/* Daily Absensi List with Delete Action */}
-                          <TableCell className="align-top py-4 max-w-[280px]">
-                            {!gajiItem.absensi || gajiItem.absensi.length === 0 ? (
-                              <span className="text-xs text-zinc-400 italic">Tidak ada log absensi</span>
-                            ) : (
-                              <div className="flex flex-wrap gap-1.5">
-                                {gajiItem.absensi.map((abs) => (
-                                  <div
-                                    key={abs.id}
-                                    className="inline-flex items-center gap-1 bg-zinc-100 border border-zinc-200/80 px-2 py-1 rounded-lg text-[11px]"
-                                  >
-                                    <span className="font-medium text-zinc-700">
-                                      {new Date(abs.tanggal).toLocaleDateString("id-ID", {
+                        </td>
+                        <td>
+                          <div>
+                            <p className="font-medium text-[var(--ink)]">
+                              {gajiItem.karyawan?.namaLengkap || "Karyawan"}
+                            </p>
+                            <p className="text-[14px] text-[var(--ink2)]">
+                              {gajiItem.karyawan?.departemen || "-"}
+                            </p>
+                          </div>
+                        </td>
+                        <td className="max-w-[280px]">
+                          {!gajiItem.absensi ||
+                          gajiItem.absensi.length === 0 ? (
+                            <span className="text-[14px] text-[var(--ink2)]">
+                              Tidak ada log absensi
+                            </span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1.5">
+                              {gajiItem.absensi.map((abs) => (
+                                <div
+                                  key={abs.id}
+                                  className="inline-flex items-center gap-1.5 border border-[var(--line)] bg-[var(--sunken)] px-2 py-1 text-[14px]"
+                                >
+                                  <span className="font-medium text-[var(--ink)]">
+                                    {new Date(abs.tanggal).toLocaleDateString(
+                                      "id-ID",
+                                      {
                                         day: "2-digit",
                                         month: "short",
-                                      })}
-                                    </span>
-                                    <span
-                                      className={`text-[9px] font-bold px-1 rounded ${
-                                        abs.isLembur || Number(abs.hariEfektif || 0) > 1
-                                          ? "bg-purple-100 text-purple-900 border border-purple-300"
+                                      }
+                                    )}
+                                  </span>
+                                  <span
+                                    className="font-bold tabular-nums"
+                                    style={{
+                                      color:
+                                        abs.isLembur ||
+                                        Number(abs.hariEfektif || 0) > 1
+                                          ? "var(--accent)"
                                           : abs.status === "HADIR"
-                                          ? "bg-emerald-100 text-emerald-800"
+                                          ? "var(--ok)"
                                           : abs.status === "SETENGAH_HARI"
-                                          ? "bg-amber-100 text-amber-800"
-                                          : "bg-rose-100 text-rose-800"
-                                      }`}
-                                      title={abs.isLembur ? "Hadir + Lembur (2 Hari Efektif)" : undefined}
-                                    >
-                                      {Number(abs.hariEfektif ?? (abs.isLembur ? 2 : abs.status === "HADIR" ? 1 : abs.status === "SETENGAH_HARI" ? 0.5 : 0))}
-                                    </span>
-                                    <button
-                                      type="button"
-                                      onClick={() => setDeletingAbsensiId(abs.id)}
-                                      className="text-zinc-400 hover:text-rose-600 transition-colors ml-0.5"
-                                      title="Hapus Absensi Hari Ini"
-                                    >
-                                      <Trash2 className="h-3 w-3" />
-                                    </button>
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </TableCell>
+                                          ? "var(--warn)"
+                                          : "var(--danger)",
+                                    }}
+                                    title={
+                                      abs.isLembur
+                                        ? "Hadir + Lembur (2 Hari Efektif)"
+                                        : undefined
+                                    }
+                                  >
+                                    {Number(
+                                      abs.hariEfektif ??
+                                        (abs.isLembur
+                                          ? 2
+                                          : abs.status === "HADIR"
+                                          ? 1
+                                          : abs.status === "SETENGAH_HARI"
+                                          ? 0.5
+                                          : 0)
+                                    )}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => setDeletingAbsensiId(abs.id)}
+                                    className="px-1 text-[var(--ink2)] hover:text-[var(--danger)] cursor-pointer"
+                                    title="Hapus Absensi Hari Ini"
+                                    aria-label="Hapus Absensi Hari Ini"
+                                  >
+                                    ×
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        <td className="right tabular-nums">
+                          <Tag>
+                            {Number(gajiItem.totalHariEfektif || 0)} hari
+                          </Tag>
+                        </td>
+                        <td className="right tabular-nums">{formatCurrency(pokVal)}</td>
+                        <td className="right tabular-nums text-[var(--ok)]">
+                          {formatCurrency(bonVal)}
+                        </td>
+                        <td className="right tabular-nums font-medium text-[var(--ink)]">
+                          {formatCurrency(brutoVal)}
+                        </td>
+                        <td className="right tabular-nums text-[var(--danger)]">
+                          {formatCurrency(gajiItem.potongan)}
+                        </td>
+                        <td className="right tabular-nums font-bold text-[var(--ink)]">
+                          {formatCurrency(gajiItem.totalGajiBersih)}
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className="hrd-btn sm"
+                            onClick={() => handleOpenEdit(gajiItem)}
+                            title="Edit Bonus, Potongan & Pinjaman"
+                          >
+                            Edit
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
 
-                          {/* Hari Efektif */}
-                          <TableCell className="align-top py-4 text-center">
-                            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-zinc-100 text-zinc-800">
-                              {Number(gajiItem.totalHariEfektif || 0)} Hari
-                            </span>
-                          </TableCell>
+                  {(() => {
+                    const sumHariEfektif = rekapDetail.gaji.reduce(
+                      (s, g) => s + Number(g.totalHariEfektif || 0),
+                      0
+                    );
+                    const sumPokok = rekapDetail.gaji.reduce(
+                      (s, g) => s + Number(g.gajiPokok || g.totalGaji || 0),
+                      0
+                    );
+                    const sumBonus = rekapDetail.gaji.reduce(
+                      (s, g) => s + Number(g.bonus || 0),
+                      0
+                    );
+                    const sumBruto = sumPokok + sumBonus;
+                    const sumPotongan = rekapDetail.gaji.reduce(
+                      (s, g) => s + Number(g.potongan || 0),
+                      0
+                    );
+                    const sumBersih = rekapDetail.gaji.reduce(
+                      (s, g) => s + Number(g.totalGajiBersih || 0),
+                      0
+                    );
+                    const sumPinjaman = rekapDetail.gaji.reduce((s, g) => {
+                      let cicilan = 0;
+                      if (
+                        Array.isArray(g.piutangCicilan) &&
+                        g.piutangCicilan.length > 0
+                      ) {
+                        cicilan = Number(g.piutangCicilan[0].jumlahDipotong || 0);
+                      }
+                      return s + cicilan;
+                    }, 0);
 
-                          {/* Gaji Pokok */}
-                          <TableCell className="align-top py-4 text-right font-medium text-xs text-zinc-800">
-                            {formatCurrency(pokVal)}
-                          </TableCell>
-
-                          {/* Bonus */}
-                          <TableCell className="align-top py-4 text-right font-medium text-xs text-emerald-700">
-                            {formatCurrency(bonVal)}
-                          </TableCell>
-
-                          {/* Gaji Bruto (Gaji Pokok + Bonus) */}
-                          <TableCell className="align-top py-4 text-right font-bold text-xs text-amber-900 bg-amber-50/30">
-                            {formatCurrency(brutoVal)}
-                          </TableCell>
-
-                          {/* Potongan */}
-                          <TableCell className="align-top py-4 text-right font-medium text-xs text-rose-700">
-                            {formatCurrency(gajiItem.potongan)}
-                          </TableCell>
-
-                          {/* Gaji Bersih */}
-                          <TableCell className="align-top py-4 text-right font-bold text-sm text-zinc-950">
-                            {formatCurrency(gajiItem.totalGajiBersih)}
-                          </TableCell>
-
-                          {/* Actions: Edit Bonus/Potongan */}
-                          <TableCell className="align-top py-4 text-center">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => handleOpenEdit(gajiItem)}
-                              className="h-8 w-8 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 rounded-lg"
-                              title="Edit Bonus, Potongan & Pinjaman"
-                            >
-                              <Pencil className="h-3.5 w-3.5" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                        );
-                      })}
-
-                      {/* Summary Totals Row */}
-                      {(() => {
-                        const sumHariEfektif = rekapDetail.gaji.reduce((s, g) => s + Number(g.totalHariEfektif || 0), 0);
-                        const sumPokok = rekapDetail.gaji.reduce((s, g) => s + Number(g.gajiPokok || g.totalGaji || 0), 0);
-                        const sumBonus = rekapDetail.gaji.reduce((s, g) => s + Number(g.bonus || 0), 0);
-                        const sumBruto = sumPokok + sumBonus;
-                        const sumPotongan = rekapDetail.gaji.reduce((s, g) => s + Number(g.potongan || 0), 0);
-                        const sumBersih = rekapDetail.gaji.reduce((s, g) => s + Number(g.totalGajiBersih || 0), 0);
-                        const sumPinjaman = rekapDetail.gaji.reduce((s, g) => {
-                          let cicilan = 0;
-                          if (Array.isArray(g.piutangCicilan) && g.piutangCicilan.length > 0) {
-                            cicilan = Number(g.piutangCicilan[0].jumlahDipotong || 0);
+                    return (
+                      <tr className="bg-[var(--sunken)] font-bold">
+                        <td colSpan={3} className="text-[var(--ink)]">
+                          TOTAL SUMMARY
+                        </td>
+                        <td className="right tabular-nums text-[var(--ink)]">
+                          {sumHariEfektif} hari
+                        </td>
+                        <td className="right tabular-nums text-[var(--ink)]">
+                          {formatCurrency(sumPokok)}
+                        </td>
+                        <td className="right tabular-nums text-[var(--ok)]">
+                          {formatCurrency(sumBonus)}
+                        </td>
+                        <td className="right tabular-nums text-[var(--ink)]">
+                          {formatCurrency(sumBruto)}
+                        </td>
+                        <td
+                          className="right tabular-nums text-[var(--danger)]"
+                          title={
+                            sumPinjaman > 0
+                              ? `Termasuk total cicilan pinjaman: ${formatCurrency(
+                                  sumPinjaman
+                                )}`
+                              : undefined
                           }
-                          return s + cicilan;
-                        }, 0);
-
-                        return (
-                          <TableRow className="bg-zinc-100/90 font-bold border-t-2 border-zinc-300">
-                            <TableCell colSpan={3} className="py-3.5 text-zinc-900 font-bold text-sm">
-                              TOTAL SUMMARY
-                            </TableCell>
-                            <TableCell className="py-3.5 text-center font-bold text-xs text-zinc-900">
-                              {sumHariEfektif} Hari
-                            </TableCell>
-                            <TableCell className="py-3.5 text-right font-bold text-xs text-zinc-900">
-                              {formatCurrency(sumPokok)}
-                            </TableCell>
-                            <TableCell className="py-3.5 text-right font-bold text-xs text-emerald-800">
-                              {formatCurrency(sumBonus)}
-                            </TableCell>
-                            <TableCell className="py-3.5 text-right font-bold text-xs text-amber-950 bg-amber-100/70">
-                              {formatCurrency(sumBruto)}
-                            </TableCell>
-                            <TableCell className="py-3.5 text-right font-bold text-xs text-rose-800" title={sumPinjaman > 0 ? `Termasuk total cicilan pinjaman: ${formatCurrency(sumPinjaman)}` : undefined}>
-                              <div>
-                                {formatCurrency(sumPotongan)}
-                                {sumPinjaman > 0 && (
-                                  <p className="text-[10px] font-normal text-rose-600">
-                                    Pinjaman: {formatCurrency(sumPinjaman)}
-                                  </p>
-                                )}
-                              </div>
-                            </TableCell>
-                            <TableCell className="py-3.5 text-right font-bold text-sm text-zinc-950">
-                              {formatCurrency(sumBersih)}
-                            </TableCell>
-                            <TableCell />
-                          </TableRow>
-                        );
-                      })()}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
-            </>
-          )}
-        </div>
+                        >
+                          <div>
+                            {formatCurrency(sumPotongan)}
+                            {sumPinjaman > 0 && (
+                              <p className="font-normal text-[14px]">
+                                Pinjaman: {formatCurrency(sumPinjaman)}
+                              </p>
+                            )}
+                          </div>
+                        </td>
+                        <td className="right tabular-nums text-[var(--ink)]">
+                          {formatCurrency(sumBersih)}
+                        </td>
+                        <td />
+                      </tr>
+                    );
+                  })()}
+                </tbody>
+              </table>
+            </div>
+          </BentoTile>
+        </BentoGrid>
       )}
 
-      {/* Dialog Edit Bonus, Potongan & Pinjaman (Itemized) */}
-      <Dialog open={Boolean(editingGaji)} onOpenChange={(open) => !open && setEditingGaji(null)}>
-        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl">
+      <Dialog
+        open={Boolean(editingGaji)}
+        onOpenChange={(open) => !open && setEditingGaji(null)}
+      >
+        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-zinc-900 font-bold flex items-center gap-2">
-              <Pencil className="h-5 w-5 text-amber-600" />
-              Edit Rincian Bonus, Potongan &amp; Pinjaman
-            </DialogTitle>
+            <DialogTitle>Edit Rincian Bonus, Potongan &amp; Pinjaman</DialogTitle>
             <DialogDescription>
               Kelola rincian item bonus, potongan, dan cicilan pinjaman untuk{" "}
-              <span className="font-bold text-zinc-900">{editingGaji?.karyawan?.namaLengkap}</span>.
+              <strong className="font-medium text-[var(--ink)]">
+                {editingGaji?.karyawan?.namaLengkap}
+              </strong>
+              .
             </DialogDescription>
           </DialogHeader>
 
-          <form onSubmit={handleSaveBonusPotonganSubmit} className="space-y-6 pt-2">
-            {/* SECTION 1: ITEM BONUS */}
-            <div className="space-y-3 p-4 bg-emerald-50/40 rounded-xl border border-emerald-100">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-800 flex items-center gap-1.5">
-                  <Coins className="h-4 w-4 text-emerald-600" /> Item Bonus
+          <form onSubmit={handleSaveBonusPotonganSubmit} className="space-y-5 pt-2">
+            <div className="space-y-3 border border-[var(--line)] bg-[var(--sunken)] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[14px] font-medium text-[var(--ok)]">
+                  Item Bonus
                 </h3>
-                <Button
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
                   onClick={handleAddBonusItem}
-                  className="h-7 text-xs bg-white border-emerald-200 text-emerald-700 hover:bg-emerald-50 rounded-lg gap-1 font-semibold"
+                  className="hrd-btn sm"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Tambah Bonus
-                </Button>
+                  Tambah Bonus
+                </button>
               </div>
 
               {draftBonusItems.length === 0 ? (
-                <p className="text-xs text-zinc-400 italic">Belum ada item bonus.</p>
+                <p className="text-[14px] text-[var(--ink2)]">
+                  Belum ada item bonus.
+                </p>
               ) : (
                 <div className="space-y-2">
                   {draftBonusItems.map((item, idx) => (
@@ -1349,56 +1293,58 @@ export default function RekapanPage() {
                         type="text"
                         placeholder="Nama Bonus (mis: Kerajinan)"
                         value={item.judul}
-                        onChange={(e) => handleUpdateBonusItem(idx, "judul", e.target.value)}
-                        className="rounded-lg h-9 text-xs flex-1 bg-white"
+                        onChange={(e) =>
+                          handleUpdateBonusItem(idx, "judul", e.target.value)
+                        }
+                        className="flex-1"
                         required
                       />
-                      <div className="w-36 relative">
-                        <span className="absolute left-2.5 top-2.5 text-[10px] font-semibold text-zinc-400">Rp</span>
-                        <Input
-                          type="number"
-                          min={0}
-                          placeholder="0"
-                          value={item.nominal || ""}
-                          onChange={(e) => handleUpdateBonusItem(idx, "nominal", Number(e.target.value))}
-                          className="rounded-lg h-9 text-xs pl-7 text-right bg-white font-medium"
-                          required
-                        />
-                      </div>
-                      <Button
+                      <Input
+                        type="number"
+                        min={0}
+                        placeholder="0"
+                        value={item.nominal || ""}
+                        onChange={(e) =>
+                          handleUpdateBonusItem(
+                            idx,
+                            "nominal",
+                            Number(e.target.value)
+                          )
+                        }
+                        className="w-36 text-right tabular-nums"
+                        required
+                      />
+                      <button
                         type="button"
-                        variant="ghost"
-                        size="icon"
                         onClick={() => handleRemoveBonusItem(idx)}
-                        className="h-8 w-8 text-zinc-400 hover:text-rose-600 rounded-lg shrink-0"
+                        className="hrd-btn sm danger"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                        Hapus
+                      </button>
                     </div>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* SECTION 2: ITEM POTONGAN */}
-            <div className="space-y-3 p-4 bg-rose-50/40 rounded-xl border border-rose-100">
-              <div className="flex items-center justify-between">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-rose-800 flex items-center gap-1.5">
-                  <Coins className="h-4 w-4 text-rose-600" /> Item Potongan
+            <div className="space-y-3 border border-[var(--line)] bg-[var(--sunken)] p-4">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-[14px] font-medium text-[var(--danger)]">
+                  Item Potongan
                 </h3>
-                <Button
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
                   onClick={handleAddPotonganItem}
-                  className="h-7 text-xs bg-white border-rose-200 text-rose-700 hover:bg-rose-50 rounded-lg gap-1 font-semibold"
+                  className="hrd-btn sm"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Tambah Potongan
-                </Button>
+                  Tambah Potongan
+                </button>
               </div>
 
               {draftPotonganItems.length === 0 ? (
-                <p className="text-xs text-zinc-400 italic">Belum ada item potongan.</p>
+                <p className="text-[14px] text-[var(--ink2)]">
+                  Belum ada item potongan.
+                </p>
               ) : (
                 <div className="space-y-2">
                   {draftPotonganItems.map((item, idx) => (
@@ -1407,107 +1353,112 @@ export default function RekapanPage() {
                         type="text"
                         placeholder="Nama Potongan (mis: Keterlambatan)"
                         value={item.judul}
-                        onChange={(e) => handleUpdatePotonganItem(idx, "judul", e.target.value)}
-                        className="rounded-lg h-9 text-xs flex-1 bg-white"
+                        onChange={(e) =>
+                          handleUpdatePotonganItem(idx, "judul", e.target.value)
+                        }
+                        className="flex-1"
                         required
                       />
-                      <div className="w-36 relative">
-                        <span className="absolute left-2.5 top-2.5 text-[10px] font-semibold text-zinc-400">Rp</span>
-                        <Input
-                          type="number"
-                          min={0}
-                          placeholder="0"
-                          value={item.nominal || ""}
-                          onChange={(e) => handleUpdatePotonganItem(idx, "nominal", Number(e.target.value))}
-                          className="rounded-lg h-9 text-xs pl-7 text-right bg-white font-medium"
-                          required
-                        />
-                      </div>
-                      <Button
+                      <Input
+                        type="number"
+                        min={0}
+                        placeholder="0"
+                        value={item.nominal || ""}
+                        onChange={(e) =>
+                          handleUpdatePotonganItem(
+                            idx,
+                            "nominal",
+                            Number(e.target.value)
+                          )
+                        }
+                        className="w-36 text-right tabular-nums"
+                        required
+                      />
+                      <button
                         type="button"
-                        variant="ghost"
-                        size="icon"
                         onClick={() => handleRemovePotonganItem(idx)}
-                        className="h-8 w-8 text-zinc-400 hover:text-rose-600 rounded-lg shrink-0"
+                        className="hrd-btn sm danger"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                        Hapus
+                      </button>
                     </div>
                   ))}
                 </div>
               )}
             </div>
 
-            {/* SECTION 3: POTONGAN PINJAMAN (CICILAN) */}
-            <div className="space-y-3 p-4 bg-amber-50/50 rounded-xl border border-amber-200/80">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
-                <Banknote className="h-4 w-4 text-amber-700" /> Potongan Pinjaman (Cicilan)
+            <div className="space-y-3 border border-[var(--line)] bg-[var(--sunken)] p-4">
+              <h3 className="text-[14px] font-medium text-[var(--warn)]">
+                Potongan Pinjaman (Cicilan)
               </h3>
 
               {hasPiutang || draftCicilanPinjaman !== null ? (
                 <div className="space-y-2">
                   <div className="flex items-center gap-3">
-                    <label className="text-xs font-semibold text-zinc-700 flex-1">
+                    <label className="flex-1 text-[14px] font-medium text-[var(--ink)]">
                       Cicilan Piutang Minggu Ini:
                     </label>
-                    <div className="w-40 relative">
-                      <span className="absolute left-2.5 top-2.5 text-[10px] font-semibold text-zinc-400">Rp</span>
-                      <Input
-                        type="number"
-                        min={0}
-                        placeholder="0"
-                        value={draftCicilanPinjaman ?? 0}
-                        onChange={(e) => setDraftCicilanPinjaman(Math.max(0, Number(e.target.value)))}
-                        className="rounded-lg h-9 text-xs pl-7 text-right bg-white font-medium"
-                      />
-                    </div>
+                    <Input
+                      type="number"
+                      min={0}
+                      placeholder="0"
+                      value={draftCicilanPinjaman ?? 0}
+                      onChange={(e) =>
+                        setDraftCicilanPinjaman(
+                          Math.max(0, Number(e.target.value))
+                        )
+                      }
+                      className="w-40 text-right tabular-nums"
+                    />
                   </div>
-                  <p className="text-[11px] text-amber-800/80">
-                    *Mengubah nominal ini akan otomatis menyesuaikan sisa saldo pada piutang induk karyawan.
+                  <p className="text-[14px] text-[var(--ink2)]">
+                    Mengubah nominal ini akan otomatis menyesuaikan sisa saldo pada piutang induk karyawan.
                   </p>
                 </div>
               ) : (
-                <p className="text-xs text-amber-800/70 italic">
+                <p className="text-[14px] text-[var(--ink2)]">
                   Karyawan ini tidak memiliki catatan piutang / cicilan pinjaman aktif pada periode ini.
                 </p>
               )}
             </div>
 
-            {/* SUMMARY FOOTER PANEL */}
-            <div className="p-3.5 bg-zinc-100/80 rounded-xl space-y-1.5 text-xs text-zinc-700 border border-zinc-200/60">
+            <div className="space-y-1.5 border border-[var(--line)] bg-[var(--surface)] p-4 text-[14px] tabular-nums">
               <div className="flex justify-between">
-                <span>Gaji Pokok ({editingGaji?.totalHariEfektif || 0} hari):</span>
-                <span className="font-semibold">{formatCurrency(gajiPokokVal)}</span>
+                <span className="text-[var(--ink2)]">
+                  Gaji Pokok ({editingGaji?.totalHariEfektif || 0} hari):
+                </span>
+                <span className="font-medium text-[var(--ink)]">
+                  {formatCurrency(gajiPokokVal)}
+                </span>
               </div>
-              <div className="flex justify-between text-emerald-700">
+              <div className="flex justify-between text-[var(--ok)]">
                 <span>Total Bonus:</span>
-                <span className="font-semibold">+{formatCurrency(liveTotalBonus)}</span>
+                <span className="font-medium">
+                  +{formatCurrency(liveTotalBonus)}
+                </span>
               </div>
-              <div className="flex justify-between text-rose-700">
+              <div className="flex justify-between text-[var(--danger)]">
                 <span>Total Potongan (termasuk Pinjaman):</span>
-                <span className="font-semibold">-{formatCurrency(liveTotalPotonganOverall)}</span>
+                <span className="font-medium">
+                  -{formatCurrency(liveTotalPotonganOverall)}
+                </span>
               </div>
-              <div className="flex justify-between border-t border-zinc-200 pt-1.5 font-bold text-sm text-zinc-950">
+              <div className="flex justify-between border-t border-[var(--line)] pt-2 font-bold text-[var(--ink)]">
                 <span>Estimasi Gaji Bersih:</span>
                 <span>{formatCurrency(liveGajiBersih)}</span>
               </div>
             </div>
 
-            <DialogFooter className="pt-2 border-t flex justify-end gap-2">
+            <DialogFooter className="border-t border-[var(--line)] pt-4 flex justify-end gap-2">
               <Button
                 type="button"
-                variant="ghost"
+                variant="outline"
                 onClick={() => setEditingGaji(null)}
-                className="rounded-xl text-zinc-500 hover:bg-zinc-100 text-xs"
                 disabled={submittingEdit}
               >
                 Batal
               </Button>
-              <Button
-                type="submit"
-                disabled={submittingEdit}
-                className="bg-zinc-950 hover:bg-zinc-800 text-white rounded-xl font-semibold shadow-sm px-4 text-xs"
-              >
+              <Button type="submit" disabled={submittingEdit}>
                 {submittingEdit ? "Menyimpan..." : "Simpan Perubahan"}
               </Button>
             </DialogFooter>
@@ -1515,24 +1466,22 @@ export default function RekapanPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog Konfirmasi Rekap Ulang */}
       <Dialog open={confirmingRekapUlang} onOpenChange={setConfirmingRekapUlang}>
-        <DialogContent className="sm:max-w-md rounded-2xl">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-amber-600 font-bold">
-              <AlertTriangle className="w-5 h-5 shrink-0" /> Konfirmasi Rekap Ulang Absensi
+            <DialogTitle className="text-[var(--warn)]">
+              Konfirmasi Rekap Ulang Absensi
             </DialogTitle>
             <DialogDescription>
-              Tindakan ini akan meng-kalkulasi ulang data absensi terbaru untuk semua karyawan dalam rekapan ini. Data yang belum dikunci akan diperbarui.
+              Tindakan ini akan mengkalkulasi ulang data absensi terbaru untuk semua karyawan dalam rekapan ini. Data yang belum dikunci akan diperbarui.
             </DialogDescription>
           </DialogHeader>
 
-          <DialogFooter className="pt-4 border-t flex justify-end gap-2">
+          <DialogFooter className="border-t border-[var(--line)] pt-4 flex justify-end gap-2">
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               onClick={() => setConfirmingRekapUlang(false)}
-              className="rounded-xl text-zinc-500 hover:bg-zinc-100 text-xs"
               disabled={rekapUlangSubmitting}
             >
               Batal
@@ -1541,7 +1490,6 @@ export default function RekapanPage() {
               type="button"
               onClick={handleConfirmRekapUlang}
               disabled={rekapUlangSubmitting}
-              className="bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold shadow-sm px-4 text-xs"
             >
               {rekapUlangSubmitting ? "Merekap Ulang..." : "Ya, Rekap Ulang Absensi"}
             </Button>
@@ -1549,33 +1497,34 @@ export default function RekapanPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog Konfirmasi Hapus Absensi Harian */}
-      <Dialog open={Boolean(deletingAbsensiId)} onOpenChange={(open) => !open && setDeletingAbsensiId(null)}>
-        <DialogContent className="sm:max-w-md rounded-2xl">
+      <Dialog
+        open={Boolean(deletingAbsensiId)}
+        onOpenChange={(open) => !open && setDeletingAbsensiId(null)}
+      >
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-rose-600 font-bold">
-              <AlertTriangle className="w-5 h-5 shrink-0" /> Konfirmasi Hapus Absensi
+            <DialogTitle className="text-[var(--danger)]">
+              Konfirmasi Hapus Absensi
             </DialogTitle>
             <DialogDescription>
               Apakah Anda yakin ingin menghapus record absensi hari ini? Gaji pokok dan total hari efektif karyawan akan otomatis dihitung ulang.
             </DialogDescription>
           </DialogHeader>
 
-          <DialogFooter className="pt-4 border-t flex justify-end gap-2">
+          <DialogFooter className="border-t border-[var(--line)] pt-4 flex justify-end gap-2">
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               onClick={() => setDeletingAbsensiId(null)}
-              className="rounded-xl text-zinc-500 hover:bg-zinc-100 text-xs"
               disabled={deletingAbsensiSubmitting}
             >
               Batal
             </Button>
             <Button
               type="button"
+              variant="destructive"
               onClick={handleConfirmDeleteAbsensi}
               disabled={deletingAbsensiSubmitting}
-              className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-semibold shadow-sm px-4 text-xs"
             >
               {deletingAbsensiSubmitting ? "Menghapus..." : "Ya, Hapus Absensi"}
             </Button>
@@ -1583,25 +1532,24 @@ export default function RekapanPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog Konfirmasi Simpan Perubahan Edit Bonus/Potongan ke Database */}
       <Dialog open={confirmingSaveEdit} onOpenChange={setConfirmingSaveEdit}>
-        <DialogContent className="sm:max-w-md rounded-2xl">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-zinc-900 font-bold">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" /> Konfirmasi Simpan ke Database
-            </DialogTitle>
+            <DialogTitle>Konfirmasi Simpan ke Database</DialogTitle>
             <DialogDescription>
               Apakah Anda yakin ingin menyimpan perubahan rincian bonus, potongan, dan pinjaman untuk{" "}
-              <span className="font-bold text-zinc-900">{editingGaji?.karyawan?.namaLengkap}</span> ke Database?
+              <strong className="font-medium text-[var(--ink)]">
+                {editingGaji?.karyawan?.namaLengkap}
+              </strong>{" "}
+              ke Database?
             </DialogDescription>
           </DialogHeader>
 
-          <DialogFooter className="pt-4 border-t flex justify-end gap-2">
+          <DialogFooter className="border-t border-[var(--line)] pt-4 flex justify-end gap-2">
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               onClick={() => setConfirmingSaveEdit(false)}
-              className="rounded-xl text-zinc-500 hover:bg-zinc-100 text-xs"
               disabled={submittingEdit}
             >
               Batal
@@ -1610,7 +1558,6 @@ export default function RekapanPage() {
               type="button"
               onClick={handleExecuteSaveBonusPotongan}
               disabled={submittingEdit}
-              className="bg-zinc-900 hover:bg-zinc-800 text-white rounded-xl font-semibold shadow-sm px-4 text-xs"
             >
               {submittingEdit ? "Menyimpan..." : "Ya, Simpan ke Database"}
             </Button>

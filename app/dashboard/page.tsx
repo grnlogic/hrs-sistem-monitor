@@ -1,22 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
-import { Badge } from "@/components/ui/display/badge";
-import {
-  Users,
-  Clock,
-  DollarSign,
-  AlertTriangle,
-  Calendar,
-  ArrowRight,
-} from "lucide-react";
-import { Button } from "@/components/ui/form/button";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   employeeAPI,
@@ -25,8 +9,16 @@ import {
   getAllViolations,
   getAllSalaries,
 } from "@/lib/api";
+import {
+  BentoGrid,
+  BentoTile,
+  StatTile,
+  StatusText,
+  EmptyState,
+  ErrorBanner,
+  LoadingSkeleton,
+} from "@/components/ui/hrd";
 
-// ==================== Types ====================
 interface Stats {
   totalEmployees: number;
   todayPresent: number;
@@ -38,14 +30,47 @@ interface Stats {
   unpaidSalaries: number;
 }
 
-// ==================== Helpers ====================
 const fmtCurrency = (n: number) =>
-  new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(n);
+  new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
+    minimumFractionDigits: 0,
+  }).format(n);
 
 const isStatus = (s: string, ...matches: string[]) =>
   matches.some((m) => s?.toUpperCase() === m.toUpperCase());
 
-// ==================== Page ====================
+function formatAttendanceStatusLabel(status: string): string {
+  const up = (status || "").toUpperCase();
+  if (up === "HADIR" || up === "PRESENT") return "Hadir";
+  if (up === "SETENGAH_HARI" || up === "SETENGAH HARI") return "Setengah hari";
+  if (up === "LEMBUR") return "Lembur";
+  if (up === "TERLAMBAT" || up === "LATE") return "Terlambat";
+  if (up === "IZIN") return "Izin";
+  if (up === "SAKIT") return "Sakit";
+  if (up === "ALPA" || up === "TIDAK_HADIR" || up === "TIDAK HADIR" || up === "ABSENT") {
+    return "Tidak hadir";
+  }
+  if (up === "OFF" || up === "LIBUR") return "Libur";
+  if (up === "CUTI") return "Cuti";
+  return status || "-";
+}
+
+function getAttendanceTone(status: string): "ok" | "warn" | "danger" | "plain" {
+  if (isStatus(status, "Hadir", "Present", "HADIR", "LEMBUR")) return "plain";
+  if (isStatus(status, "Setengah Hari", "SETENGAH_HARI", "Terlambat", "Late", "TERLAMBAT")) {
+    return "warn";
+  }
+  return "danger";
+}
+
+function getHeroHeading(nonHadirCount: number): string {
+  if (nonHadirCount === 0) return "Semua catatan absensi terbaru hadir.";
+  if (nonHadirCount === 1) return "Satu catatan absensi perlu dicek.";
+  if (nonHadirCount === 2) return "Dua catatan absensi perlu dicek.";
+  return `${nonHadirCount} catatan absensi perlu dicek.`;
+}
+
 export default function DashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -55,348 +80,301 @@ export default function DashboardPage() {
   const [recentLeaves, setRecentLeaves] = useState<any[]>([]);
   const [employees, setEmployees] = useState<any[]>([]);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        setLoading(true);
-        const [emps, atts, sals, lvs, viols] = await Promise.all([
-          employeeAPI.getAll().catch(() => []),
-          attendanceAPI.getAll().catch(() => []),
-          getAllSalaries().catch(() => []),
-          leaveAPI.getAll().catch(() => []),
-          getAllViolations().catch(() => []),
-        ]);
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError("");
+      const [emps, atts, sals, lvs, viols] = await Promise.all([
+        employeeAPI.getAll().catch(() => []),
+        attendanceAPI.getAll().catch(() => []),
+        getAllSalaries().catch(() => []),
+        leaveAPI.getAll().catch(() => []),
+        getAllViolations().catch(() => []),
+      ]);
 
-        setEmployees(emps);
-        setRecentEmployees((emps || []).slice(0, 5));
-        setRecentLeaves((lvs || []).slice(0, 4));
+      setEmployees(emps || []);
+      setRecentEmployees((emps || []).slice(0, 5));
+      setRecentLeaves((lvs || []).slice(0, 4));
 
-        const sortedAttendance = (atts || [])
-          .slice()
-          .sort((a: any, b: any) => {
-            const da = new Date(a.tanggal || a.date || a.createdAt || 0).getTime();
-            const db = new Date(b.tanggal || b.date || b.createdAt || 0).getTime();
-            return db - da;
-          });
-        setRecentAttendance(sortedAttendance.slice(0, 6));
-
-        const present = (atts || []).filter((a: any) =>
-          isStatus(a.status, "Hadir", "Present", "HADIR", "LEMBUR")
-        ).length;
-        const late = (atts || []).filter((a: any) =>
-          isStatus(a.status, "Terlambat", "Late", "TERLAMBAT")
-        ).length;
-        const absent = (atts || []).filter((a: any) =>
-          isStatus(a.status, "Sakit", "Alpha", "Cuti", "Absent", "SAKIT", "ALPA", "CUTI", "TIDAK HADIR", "OFF", "IZIN")
-        ).length;
-
-        const now = new Date();
-        const monthPayroll = (sals || [])
-          .filter((s: any) => {
-            const d = new Date(s.periodeAkhir || s.tanggalGaji || s.createdAt);
-            return !isNaN(d.getTime()) && d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
-          })
-          .reduce((t: number, s: any) => t + (Number(s.totalGaji) || Number(s.totalGajiBersih) || 0), 0);
-
-        const unpaid = (sals || []).filter(
-          (s: any) => (s.statusPembayaran || "").toLowerCase() !== "dibayar"
-        ).length;
-
-        const pending = (lvs || []).filter(
-          (l: any) => (l.status || "").toLowerCase() === "pending"
-        ).length;
-
-        setStats({
-          totalEmployees: (emps || []).length,
-          todayPresent: present,
-          todayLate: late,
-          todayAbsent: absent,
-          pendingLeaves: pending,
-          totalViolations: (viols || []).length,
-          monthlyPayroll: monthPayroll,
-          unpaidSalaries: unpaid,
+      const sortedAttendance = (atts || [])
+        .slice()
+        .sort((a: any, b: any) => {
+          const da = new Date(a.tanggal || a.date || a.createdAt || 0).getTime();
+          const db = new Date(b.tanggal || b.date || b.createdAt || 0).getTime();
+          return db - da;
         });
-      } catch (err: any) {
-        setError(err.message || "Gagal memuat data");
-      } finally {
-        setLoading(false);
-      }
-    })();
+      setRecentAttendance(sortedAttendance.slice(0, 6));
+
+      const present = (atts || []).filter((a: any) =>
+        isStatus(a.status, "Hadir", "Present", "HADIR", "LEMBUR")
+      ).length;
+      const late = (atts || []).filter((a: any) =>
+        isStatus(a.status, "Terlambat", "Late", "TERLAMBAT")
+      ).length;
+      const absent = (atts || []).filter((a: any) =>
+        isStatus(
+          a.status,
+          "Sakit",
+          "Alpha",
+          "Cuti",
+          "Absent",
+          "SAKIT",
+          "ALPA",
+          "CUTI",
+          "TIDAK HADIR",
+          "TIDAK_HADIR",
+          "OFF",
+          "IZIN"
+        )
+      ).length;
+
+      const now = new Date();
+      const monthPayroll = (sals || [])
+        .filter((s: any) => {
+          const d = new Date(s.periodeAkhir || s.tanggalGaji || s.createdAt);
+          return (
+            !isNaN(d.getTime()) &&
+            d.getMonth() === now.getMonth() &&
+            d.getFullYear() === now.getFullYear()
+          );
+        })
+        .reduce((t: number, s: any) => t + (Number(s.totalGaji) || Number(s.totalGajiBersih) || 0), 0);
+
+      const unpaid = (sals || []).filter(
+        (s: any) => (s.statusPembayaran || "").toLowerCase() !== "dibayar"
+      ).length;
+
+      const pending = (lvs || []).filter(
+        (l: any) => (l.status || "").toLowerCase() === "pending"
+      ).length;
+
+      setStats({
+        totalEmployees: (emps || []).length,
+        todayPresent: present,
+        todayLate: late,
+        todayAbsent: absent,
+        pendingLeaves: pending,
+        totalViolations: (viols || []).length,
+        monthlyPayroll: monthPayroll,
+        unpaidSalaries: unpaid,
+      });
+    } catch (err: any) {
+      setError(err.message || "Gagal memuat data");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   const empName = (id: any) => {
     const e = employees.find((emp) => String(emp.id) === String(id));
     return e?.namaLengkap || e?.name || "-";
   };
 
-  // Loading skeleton
   if (loading) {
-    return (
-      <div className="p-6 space-y-6 max-w-6xl mx-auto">
-        <div className="h-8 bg-zinc-200 rounded w-48 animate-pulse" />
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[...Array(4)].map((_, i) => (
-            <div key={i} className="h-28 bg-zinc-100 rounded-xl animate-pulse" />
-          ))}
-        </div>
-        <div className="grid lg:grid-cols-2 gap-4">
-          {[...Array(2)].map((_, i) => (
-            <div key={i} className="h-64 bg-zinc-100 rounded-xl animate-pulse" />
-          ))}
-        </div>
-      </div>
-    );
+    return <LoadingSkeleton variant="dashboard" />;
   }
 
   if (error) {
-    return (
-      <div className="p-6 max-w-6xl mx-auto">
-        <Card>
-          <CardContent className="pt-6 text-center">
-            <AlertTriangle className="h-10 w-10 mx-auto mb-3 text-red-500" />
-            <p className="font-semibold text-red-600">Error</p>
-            <p className="text-sm text-zinc-500 mt-1">{error}</p>
-          </CardContent>
-        </Card>
-      </div>
-    );
+    return <ErrorBanner message={error} onRetry={loadData} />;
   }
 
-  return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-        <p className="text-sm text-zinc-500 mt-0.5">
-          Ringkasan sistem HRD — {new Date().toLocaleDateString("id-ID", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
-        </p>
-      </div>
-
-      {/* User-first Section */}
-      <Card>
-        <CardContent className="pt-5 pb-4">
-          <div className="mb-4">
-            <p className="text-xs font-medium text-zinc-500 uppercase tracking-wide">Mulai Kerja Hari Ini</p>
-            <p className="text-sm text-zinc-600 mt-1">Akses fitur yang paling sering dipakai dulu, lalu scroll ke bawah untuk summary analisis.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link href="/dashboard/employees/new">
-              <Button size="sm">+ Tambah Karyawan</Button>
-            </Link>
-            <Link href="/dashboard/attendance/new">
-              <Button size="sm">+ Input Absensi Massal</Button>
-            </Link>
-            <Link href="/dashboard/attendance">
-              <Button size="sm" variant="outline">Export Laporan Harian</Button>
-            </Link>
-            <Link href="/dashboard/salary">
-              <Button size="sm" variant="outline">Proses Gaji</Button>
-            </Link>
-            <Link href="/dashboard/leave">
-              <Button size="sm" variant="outline">Kelola Cuti</Button>
-            </Link>
-            <Link href="/dashboard/violations">
-              <Button size="sm" variant="outline">Pelanggaran</Button>
-            </Link>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Summary Section */}
-      <div>
-        <p className="text-xs font-medium text-zinc-500 uppercase tracking-wide">Summary Analisis</p>
-        <p className="text-sm text-zinc-600 mt-1">Gunakan data berikut untuk monitoring, analisis tren, dan bahan rapat.</p>
-      </div>
-
-      {/* Stat Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          title="Karyawan"
-          value={stats?.totalEmployees || 0}
-          sub="Karyawan aktif"
-          icon={<Users className="h-5 w-5" />}
-          color="blue"
-          href="/dashboard/employees"
-        />
-        <StatCard
-          title="Kehadiran Total"
-          value={stats?.todayPresent || 0}
-          sub={`Terlambat: ${stats?.todayLate || 0} · Tidak Hadir: ${stats?.todayAbsent || 0}`}
-          icon={<Clock className="h-5 w-5" />}
-          color="green"
-          href="/dashboard/attendance"
-        />
-        <StatCard
-          title="Payroll Bulan Ini"
-          value={fmtCurrency(stats?.monthlyPayroll || 0)}
-          sub={`${stats?.unpaidSalaries || 0} belum dibayar`}
-          icon={<DollarSign className="h-5 w-5" />}
-          color="purple"
-          href="/dashboard/salary"
-        />
-        <StatCard
-          title="Cuti Pending"
-          value={stats?.pendingLeaves || 0}
-          sub={`${stats?.totalViolations || 0} pelanggaran`}
-          icon={<Calendar className="h-5 w-5" />}
-          color="amber"
-          href="/dashboard/leave"
-        />
-      </div>
-
-      {/* Two Column: Recent Attendance + Recent Employees */}
-      <div className="grid lg:grid-cols-2 gap-4">
-        {/* Recent Attendance */}
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-sm font-semibold">Absensi Terbaru</CardTitle>
-              <Link href="/dashboard/attendance">
-                <Button variant="ghost" size="sm" className="text-xs h-7">
-                  Lihat Semua <ArrowRight className="h-3 w-3 ml-1" />
-                </Button>
-              </Link>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {recentAttendance.length === 0 ? (
-              <p className="text-sm text-zinc-400 text-center py-6">Belum ada data absensi</p>
-            ) : (
-              recentAttendance.map((a: any) => (
-                <div key={a.id} className="flex items-center justify-between py-2 px-3 rounded-lg bg-zinc-50">
-                  <div className="flex items-center gap-2.5">
-                    <div className={`w-2 h-2 rounded-full ${
-                      isStatus(a.status, "Hadir", "Present", "HADIR", "LEMBUR") ? "bg-zinc-500" :
-                      isStatus(a.status, "Terlambat", "Late", "TERLAMBAT") ? "bg-zinc-500" : "bg-zinc-500"
-                    }`} />
-                    <div>
-                      <p className="text-sm font-medium">{empName(a.karyawanId || a.karyawan?.id)}</p>
-                      <p className="text-[11px] text-zinc-400">
-                        {new Date(a.tanggal || a.date || a.createdAt).toLocaleDateString("id-ID")} · {a.waktuMasuk || a.checkIn || "-"} — {a.waktuPulang || a.checkOut || "-"}
-                      </p>
-                    </div>
-                  </div>
-                  <Badge
-                    variant={
-                      isStatus(a.status, "Hadir", "Present", "HADIR", "LEMBUR") ? "default" :
-                      isStatus(a.status, "Terlambat", "Late", "TERLAMBAT") ? "secondary" : "destructive"
-                    }
-                    className="text-[10px]"
-                  >
-                    {a.status}
-                  </Badge>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Recent Employees */}
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-sm font-semibold">Karyawan Terbaru</CardTitle>
-              <Link href="/dashboard/employees">
-                <Button variant="ghost" size="sm" className="text-xs h-7">
-                  Lihat Semua <ArrowRight className="h-3 w-3 ml-1" />
-                </Button>
-              </Link>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            {recentEmployees.length === 0 ? (
-              <p className="text-sm text-zinc-400 text-center py-6">Belum ada data karyawan</p>
-            ) : (
-              recentEmployees.map((emp: any) => (
-                <div key={emp.id} className="flex items-center justify-between py-2 px-3 rounded-lg bg-zinc-50">
-                  <div>
-                    <p className="text-sm font-medium">{emp.namaLengkap || emp.name || "-"}</p>
-                    <p className="text-[11px] text-zinc-400">{emp.jabatan || emp.position || "-"} · {emp.departemen || emp.department || "-"}</p>
-                  </div>
-                  <Badge variant="outline" className="text-[10px]">
-                    {emp.statusKaryawan || emp.status || "Aktif"}
-                  </Badge>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Recent Leaves */}
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-sm font-semibold">Cuti Terbaru</CardTitle>
-            <Link href="/dashboard/leave">
-              <Button variant="ghost" size="sm" className="text-xs h-7">
-                Lihat Semua <ArrowRight className="h-3 w-3 ml-1" />
-              </Button>
-            </Link>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {recentLeaves.length === 0 ? (
-            <p className="text-sm text-zinc-400 text-center py-4">Belum ada data cuti</p>
-          ) : (
-            <div className="grid sm:grid-cols-2 gap-2">
-              {recentLeaves.map((c: any) => (
-                <div key={c.id} className="flex items-center justify-between py-2 px-3 rounded-lg bg-zinc-50">
-                  <div>
-                    <p className="text-sm font-medium">{empName(c.karyawanId || c.karyawan?.id)}</p>
-                    <p className="text-[11px] text-zinc-400">
-                      {c.jenisCuti || c.type || "-"} · {c.tanggalMulai || c.startDate || "-"}
-                    </p>
-                  </div>
-                  <Badge
-                    variant={
-                      (c.status || "").toLowerCase() === "approved" ? "default" :
-                      (c.status || "").toLowerCase() === "pending" ? "secondary" : "destructive"
-                    }
-                    className="text-[10px]"
-                  >
-                    {c.status || "-"}
-                  </Badge>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    </div>
+  const flaggedAttendance = recentAttendance.filter(
+    (a: any) => !isStatus(a.status, "HADIR", "PRESENT")
   );
-}
+  const flaggedSummary = flaggedAttendance
+    .slice(0, 3)
+    .map((a: any) => {
+      const name = empName(a.karyawanId || a.karyawan?.id);
+      const label = formatAttendanceStatusLabel(a.status).toLowerCase();
+      const dt = new Date(a.tanggal || a.date || a.createdAt).toLocaleDateString("id-ID");
+      return `${name} (${label}, ${dt})`;
+    })
+    .join(", ");
 
-// ==================== Stat Card Component ====================
-function StatCard({
-  title, value, sub, icon, color, href,
-}: {
-  title: string;
-  value: string | number;
-  sub: string;
-  icon: React.ReactNode;
-  color: "blue" | "green" | "purple" | "amber";
-  href: string;
-}) {
-  const colors = {
-    blue: "bg-zinc-50 text-zinc-700",
-    green: "bg-zinc-50 text-zinc-700",
-    purple: "bg-zinc-50 text-zinc-600",
-    amber: "bg-zinc-50 text-zinc-600",
-  };
+  const leaveSummary =
+    (stats?.pendingLeaves || 0) === 0
+      ? "Tidak ada pengajuan cuti yang menunggu."
+      : `${stats?.pendingLeaves} pengajuan cuti sedang menunggu persetujuan.`;
+
+  const todayFormatted = new Date().toLocaleDateString("id-ID", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  });
 
   return (
-    <Link href={href}>
-      <Card className="hover:shadow-md transition-shadow cursor-pointer h-full">
-        <CardContent className="pt-5 pb-4">
-          <div className="flex items-center justify-between mb-3">
-            <span className="text-xs font-medium text-zinc-500">{title}</span>
-            <div className={`p-1.5 rounded-lg ${colors[color]}`}>{icon}</div>
-          </div>
-          <p className="text-2xl font-bold tracking-tight">{value}</p>
-          <p className="text-[11px] text-zinc-400 mt-1">{sub}</p>
-        </CardContent>
-      </Card>
-    </Link>
+    <BentoGrid>
+      <section className="hrd-tile hrd-c7">
+        <p className="dim m-0 mb-1.5 text-[14px] capitalize">{todayFormatted}</p>
+        <h1 className="m-0 text-[clamp(28px,3.4vw,42px)] font-bold leading-[1.12] tracking-[-0.02em]">
+          {getHeroHeading(flaggedAttendance.length)}
+        </h1>
+        <p className="dim m-0 mt-3 text-[17px]">
+          {flaggedSummary ? `${flaggedSummary}. ` : ""}
+          {leaveSummary}
+        </p>
+        <div className="hrd-actions mt-5">
+          <Link href="/dashboard/employees/new" className="hrd-btn primary">
+            Tambah karyawan
+          </Link>
+          <Link href="/dashboard/attendance/new" className="hrd-btn">
+            Input absensi massal
+          </Link>
+          <Link href="/dashboard/attendance" className="hrd-btn">
+            Export laporan harian
+          </Link>
+          <Link href="/dashboard/salary" className="hrd-btn">
+            Proses gaji
+          </Link>
+        </div>
+      </section>
+
+      <StatTile
+        span={5}
+        tone="accent"
+        label="Payroll bulan ini"
+        value={fmtCurrency(stats?.monthlyPayroll || 0)}
+        note={`${stats?.unpaidSalaries || 0} belum dibayar`}
+      />
+
+      <StatTile
+        span={3}
+        label="Karyawan aktif"
+        value={stats?.totalEmployees || 0}
+        note="Total data karyawan"
+      />
+
+      <StatTile
+        span={5}
+        label="Total kehadiran"
+        value={stats?.todayPresent || 0}
+        note={`Terlambat ${stats?.todayLate || 0}, tidak hadir ${stats?.todayAbsent || 0}`}
+      />
+
+      <StatTile
+        span={4}
+        label="Cuti pending"
+        value={stats?.pendingLeaves || 0}
+        note={
+          (stats?.pendingLeaves || 0) === 0
+            ? `Tidak ada yang menunggu · ${stats?.totalViolations || 0} pelanggaran`
+            : `${stats?.totalViolations || 0} catatan pelanggaran`
+        }
+      />
+
+      <BentoTile
+        span={7}
+        title="Absensi terbaru"
+        topRight={<Link href="/dashboard/attendance">Lihat semua</Link>}
+      >
+        <div className="hrd-tbl">
+          <table>
+            <thead>
+              <tr>
+                <th>Karyawan</th>
+                <th>Tanggal</th>
+                <th>Masuk</th>
+                <th>Pulang</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recentAttendance.length === 0 ? (
+                <tr className="empty-row">
+                  <td colSpan={5}>Belum ada data absensi terbaru.</td>
+                </tr>
+              ) : (
+                recentAttendance.map((a: any) => {
+                  const tone = getAttendanceTone(a.status);
+                  const rowFlagClass =
+                    tone === "warn"
+                      ? "row-flag"
+                      : tone === "danger"
+                        ? "row-flag danger"
+                        : "";
+                  return (
+                    <tr key={a.id} className={rowFlagClass}>
+                      <td className="cap strong">
+                        {(empName(a.karyawanId || a.karyawan?.id) || "-").toLowerCase()}
+                      </td>
+                      <td className="dim">
+                        {new Date(a.tanggal || a.date || a.createdAt).toLocaleDateString("id-ID")}
+                      </td>
+                      <td className="dim">{a.waktuMasuk || a.checkIn || "–"}</td>
+                      <td className="dim">{a.waktuPulang || a.checkOut || "–"}</td>
+                      <td>
+                        <StatusText tone={tone}>
+                          {formatAttendanceStatusLabel(a.status)}
+                        </StatusText>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </BentoTile>
+
+      <div className="hrd-stack hrd-c5">
+        <BentoTile
+          span={12}
+          title="Karyawan terbaru"
+          topRight={<Link href="/dashboard/employees">Lihat semua</Link>}
+        >
+          {recentEmployees.length === 0 ? (
+            <EmptyState
+              title="Belum ada data karyawan."
+              description="Data karyawan baru akan muncul di sini."
+            />
+          ) : (
+            <ul className="hrd-list">
+              {recentEmployees.map((emp: any) => (
+                <li key={emp.id}>
+                  <span className="cap">
+                    {(emp.namaLengkap || emp.name || "-").toLowerCase()}
+                  </span>
+                  <span className="dim">
+                    {emp.jabatan || emp.position || "-"},{" "}
+                    {(emp.statusKaryawan || emp.status || "Aktif").toLowerCase()}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </BentoTile>
+
+        <BentoTile
+          span={12}
+          title="Cuti terbaru"
+          topRight={<Link href="/dashboard/leave">Lihat semua</Link>}
+        >
+          {recentLeaves.length === 0 ? (
+            <EmptyState
+              title="Belum ada pengajuan cuti."
+              description="Pengajuan baru akan muncul di sini."
+            />
+          ) : (
+            <ul className="hrd-list">
+              {recentLeaves.map((c: any) => (
+                <li key={c.id}>
+                  <span className="cap">
+                    {(empName(c.karyawanId || c.karyawan?.id) || "-").toLowerCase()}
+                  </span>
+                  <span className="dim">
+                    {c.jenisCuti || c.type || "-"} · {c.status || "-"}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </BentoTile>
+      </div>
+    </BentoGrid>
   );
 }

@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Input } from "@/components/ui/form/input";
 import { Button } from "@/components/ui/form/button";
-import { Badge } from "@/components/ui/display/badge";
+import { Tag } from "@/components/ui/hrd";
 import { CreatableCombobox } from "@/components/ui/form/creatable-combobox";
 import {
   Dialog,
@@ -13,17 +13,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/overlay/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/display/table";
 import { formatCurrency } from "@/lib/utils";
 import { calcGajiBersih } from "@/lib/salary-utils";
-import { Plus, Trash2, Save, RotateCcw, Settings } from "lucide-react";
 import { useMasterGajiItems } from "./master-gaji-items";
 import { NonStaffMasterDataFixDialog } from "./nonstaff-master-datafix-dialog";
 import {
@@ -240,17 +231,22 @@ export function StaffInputDialog(props: StaffInputDialogProps) {
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 flex-wrap text-base sm:text-lg">
+            <DialogTitle className="flex flex-wrap items-center gap-2 text-[17px]">
               <span>{selectedSalary?.nama}</span>
-              <span className="text-muted-foreground">-</span>
+              <span className="text-[var(--ink2)]">-</span>
               <span>{selectedSalary?.divisi}</span>
-              {pageType === "staff" && !String(selectedSalary?.divisi || "").toLowerCase().includes("staff") && (
-                <Badge className="border-amber-300 bg-amber-50 text-amber-800 text-xs font-normal">
-                  Non-Staff (Bulanan)
-                </Badge>
-              )}
-              <span className="text-muted-foreground">-</span>
-              <span className="text-sm font-normal text-muted-foreground">{periodLabel}</span>
+              {pageType === "staff" &&
+                !String(selectedSalary?.divisi || "")
+                  .toLowerCase()
+                  .includes("staff") && (
+                  <Tag className="border-[var(--warn)] text-[var(--warn)]">
+                    Non-Staff (Bulanan)
+                  </Tag>
+                )}
+              <span className="text-[var(--ink2)]">-</span>
+              <span className="text-[14px] font-normal text-[var(--ink2)]">
+                {periodLabel}
+              </span>
             </DialogTitle>
             <DialogDescription>
               Pilih komponen dari Data Fix atau ketik nama komponen baru. Perubahan hanya tersimpan saat menekan Simpan.
@@ -305,19 +301,18 @@ export function StaffInputDialog(props: StaffInputDialogProps) {
                 </div>
               )}
 
-              <div className="rounded-md border p-3">
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-medium">Bonus</p>
-                  <div className="flex items-center gap-2">
+              <div className="border border-[var(--line)] bg-[var(--sunken)] p-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-[14px] font-medium text-[var(--ink)]">Bonus</p>
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
                       disabled={phase2ReadOnly}
                       onClick={() => setDataFixOpen(true)}
-                      className="h-8 gap-1 text-xs"
                     >
-                      <Settings className="h-3.5 w-3.5" /> Setting Data Fix
+                      Setting Data Fix
                     </Button>
                     <Button
                       type="button"
@@ -325,170 +320,173 @@ export function StaffInputDialog(props: StaffInputDialogProps) {
                       size="sm"
                       disabled={phase2ReadOnly || draftState.bonusItems.length === 0}
                       onClick={handleResetBonus}
-                      className="h-8 gap-1 text-xs"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" /> Reset Bonus
+                      Reset Bonus
                     </Button>
                   </div>
                 </div>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Komponen</TableHead>
-                      <TableHead>Nominal</TableHead>
-                      <TableHead>Hapus</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {draftState.bonusItems.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={3} className="py-4 text-center text-xs text-muted-foreground">
-                          Belum ada komponen bonus. Klik &quot;+ Tambah Bonus&quot; untuk menambahkan.
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      draftState.bonusItems.map((item, index) => (
-                        <TableRow key={`bonus-${selectedSalary.id}-${index}`}>
-                          <TableCell>
-                            <CreatableCombobox
-                              options={bonusOptions}
-                              value={item.judul}
-                              disabled={phase2ReadOnly || loadingDetail}
-                              placeholder="Pilih atau ketik nama bonus..."
-                              onSelectOption={(opt) =>
-                                selectDraftOption("bonusItems", index, opt)
-                              }
-                              onChange={(judul) =>
-                                updateDraftItem("bonusItems", index, "judul", judul)
-                              }
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              disabled={phase2ReadOnly || loadingDetail}
-                              type="text"
-                              inputMode="numeric"
-                              placeholder="0"
-                              value={item.nominal === 0 ? "" : String(item.nominal)}
-                              onChange={(e) =>
-                                updateDraftItem(
-                                  "bonusItems",
-                                  index,
-                                  "nominal",
-                                  e.target.value.replace(/[^0-9]/g, "")
-                                )
-                              }
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              disabled={phase2ReadOnly || loadingDetail}
-                              onClick={() => deleteDraftItem("bonusItems", index)}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={phase2ReadOnly || loadingDetail}
-                  onClick={() => addDraftItem("bonusItems")}
-                  className="mt-2 gap-1 text-primary border-primary/20 hover:bg-primary/5"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Tambah Bonus
-                </Button>
+                <div className="hrd-tbl">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Komponen</th>
+                        <th>Nominal</th>
+                        <th>Hapus</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {draftState.bonusItems.length === 0 ? (
+                        <tr>
+                          <td colSpan={3} className="text-[var(--ink2)]">
+                            Belum ada komponen bonus. Klik &quot;Tambah Bonus&quot; untuk menambahkan.
+                          </td>
+                        </tr>
+                      ) : (
+                        draftState.bonusItems.map((item, index) => (
+                          <tr key={`bonus-${selectedSalary.id}-${index}`}>
+                            <td>
+                              <CreatableCombobox
+                                options={bonusOptions}
+                                value={item.judul}
+                                disabled={phase2ReadOnly || loadingDetail}
+                                placeholder="Pilih atau ketik nama bonus..."
+                                onSelectOption={(opt) =>
+                                  selectDraftOption("bonusItems", index, opt)
+                                }
+                                onChange={(judul) =>
+                                  updateDraftItem("bonusItems", index, "judul", judul)
+                                }
+                              />
+                            </td>
+                            <td>
+                              <Input
+                                disabled={phase2ReadOnly || loadingDetail}
+                                type="text"
+                                inputMode="numeric"
+                                placeholder="0"
+                                value={item.nominal === 0 ? "" : String(item.nominal)}
+                                onChange={(e) =>
+                                  updateDraftItem(
+                                    "bonusItems",
+                                    index,
+                                    "nominal",
+                                    e.target.value.replace(/[^0-9]/g, "")
+                                  )
+                                }
+                              />
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className="hrd-btn sm danger"
+                                disabled={phase2ReadOnly || loadingDetail}
+                                onClick={() => deleteDraftItem("bonusItems", index)}
+                              >
+                                Hapus
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    className="hrd-btn sm"
+                    disabled={phase2ReadOnly || loadingDetail}
+                    onClick={() => addDraftItem("bonusItems")}
+                  >
+                    Tambah Bonus
+                  </button>
+                </div>
               </div>
 
-              <div className="rounded-md border p-3">
-                <p className="mb-2 text-sm font-medium">Potongan</p>
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Komponen</TableHead>
-                      <TableHead>Nominal</TableHead>
-                      <TableHead>Hapus</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {draftState.potonganItems.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={3} className="py-4 text-center text-xs text-muted-foreground">
-                          Belum ada komponen potongan. Klik &quot;+ Tambah Potongan&quot; untuk menambahkan.
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      draftState.potonganItems.map((item, index) => (
-                        <TableRow key={`potongan-${selectedSalary.id}-${index}`}>
-                          <TableCell>
-                            <CreatableCombobox
-                              options={potonganOptions}
-                              value={item.judul}
-                              disabled={phase2ReadOnly || loadingDetail}
-                              placeholder="Pilih atau ketik nama potongan..."
-                              onSelectOption={(opt) =>
-                                selectDraftOption("potonganItems", index, opt)
-                              }
-                              onChange={(judul) =>
-                                updateDraftItem("potonganItems", index, "judul", judul)
-                              }
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              disabled={phase2ReadOnly || loadingDetail}
-                              type="text"
-                              inputMode="numeric"
-                              placeholder="0"
-                              value={item.nominal === 0 ? "" : String(item.nominal)}
-                              onChange={(e) =>
-                                updateDraftItem(
-                                  "potonganItems",
-                                  index,
-                                  "nominal",
-                                  e.target.value.replace(/[^0-9]/g, "")
-                                )
-                              }
-                            />
-                          </TableCell>
-                          <TableCell>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                              disabled={phase2ReadOnly || loadingDetail}
-                              onClick={() => deleteDraftItem("potonganItems", index)}
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={phase2ReadOnly || loadingDetail}
-                  onClick={() => addDraftItem("potonganItems")}
-                  className="mt-2 gap-1 text-primary border-primary/20 hover:bg-primary/5"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Tambah Potongan
-                </Button>
+              <div className="border border-[var(--line)] bg-[var(--sunken)] p-4">
+                <p className="mb-3 text-[14px] font-medium text-[var(--ink)]">Potongan</p>
+                <div className="hrd-tbl">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Komponen</th>
+                        <th>Nominal</th>
+                        <th>Hapus</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {draftState.potonganItems.length === 0 ? (
+                        <tr>
+                          <td colSpan={3} className="text-[var(--ink2)]">
+                            Belum ada komponen potongan. Klik &quot;Tambah Potongan&quot; untuk menambahkan.
+                          </td>
+                        </tr>
+                      ) : (
+                        draftState.potonganItems.map((item, index) => (
+                          <tr key={`potongan-${selectedSalary.id}-${index}`}>
+                            <td>
+                              <CreatableCombobox
+                                options={potonganOptions}
+                                value={item.judul}
+                                disabled={phase2ReadOnly || loadingDetail}
+                                placeholder="Pilih atau ketik nama potongan..."
+                                onSelectOption={(opt) =>
+                                  selectDraftOption("potonganItems", index, opt)
+                                }
+                                onChange={(judul) =>
+                                  updateDraftItem("potonganItems", index, "judul", judul)
+                                }
+                              />
+                            </td>
+                            <td>
+                              <Input
+                                disabled={phase2ReadOnly || loadingDetail}
+                                type="text"
+                                inputMode="numeric"
+                                placeholder="0"
+                                value={item.nominal === 0 ? "" : String(item.nominal)}
+                                onChange={(e) =>
+                                  updateDraftItem(
+                                    "potonganItems",
+                                    index,
+                                    "nominal",
+                                    e.target.value.replace(/[^0-9]/g, "")
+                                  )
+                                }
+                              />
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className="hrd-btn sm danger"
+                                disabled={phase2ReadOnly || loadingDetail}
+                                onClick={() => deleteDraftItem("potonganItems", index)}
+                              >
+                                Hapus
+                              </button>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="mt-3">
+                  <button
+                    type="button"
+                    className="hrd-btn sm"
+                    disabled={phase2ReadOnly || loadingDetail}
+                    onClick={() => addDraftItem("potonganItems")}
+                  >
+                    Tambah Potongan
+                  </button>
+                </div>
               </div>
 
-              <div className="rounded-md border p-3">
-                <p className="mb-2 text-sm font-medium">Sisa Piutang (Informasional)</p>
+              <div className="border border-[var(--line)] bg-[var(--surface)] p-4">
+                <p className="mb-2 text-[14px] font-medium text-[var(--ink)]">
+                  Sisa Piutang (Informasional)
+                </p>
                 <Input
                   disabled={phase2ReadOnly || loadingDetail}
                   type="number"
@@ -508,29 +506,33 @@ export function StaffInputDialog(props: StaffInputDialogProps) {
                 />
               </div>
 
-              <div className="rounded-md border p-3 text-sm">
-                <p className="font-medium">Preview Slip</p>
-                <div className="mt-2 space-y-1">
+              <div className="border border-[var(--line)] bg-[var(--sunken)] p-4 text-[14px]">
+                <p className="font-medium text-[var(--ink)]">Preview Slip</p>
+                <div className="mt-2 space-y-1.5 tabular-nums">
                   <div className="flex justify-between">
-                    <span>Gaji Pokok</span>
+                    <span className="text-[var(--ink2)]">Gaji Pokok</span>
                     <span>{formatCurrency(previewCalc.gajiPokok)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Total Bonus</span>
-                    <span>{formatCurrency(previewCalc.totalBonus)}</span>
+                    <span className="text-[var(--ink2)]">Total Bonus</span>
+                    <span className="text-[var(--ok)]">
+                      {formatCurrency(previewCalc.totalBonus)}
+                    </span>
                   </div>
                   <div className="flex justify-between">
-                    <span>Total Potongan</span>
-                    <span>{formatCurrency(previewCalc.totalPotongan)}</span>
+                    <span className="text-[var(--ink2)]">Total Potongan</span>
+                    <span className="text-[var(--danger)]">
+                      {formatCurrency(previewCalc.totalPotongan)}
+                    </span>
                   </div>
-                  <div className="flex justify-between border-t pt-2 font-semibold">
+                  <div className="flex justify-between border-t border-[var(--line)] pt-2 font-bold text-[var(--ink)]">
                     <span>Gaji Bersih</span>
                     <span>{formatCurrency(previewCalc.gajiBersih)}</span>
                   </div>
                   {draftState.sisaPiutang !== undefined &&
                     draftState.sisaPiutang !== null &&
                     draftState.sisaPiutang > 0 && (
-                      <div className="flex justify-between border-t pt-2 text-muted-foreground">
+                      <div className="flex justify-between border-t border-[var(--line)] pt-2 text-[var(--ink2)]">
                         <span>Sisa Piutang</span>
                         <span>{formatCurrency(draftState.sisaPiutang)}</span>
                       </div>
@@ -540,10 +542,10 @@ export function StaffInputDialog(props: StaffInputDialogProps) {
             </div>
           )}
 
-          <DialogFooter className="pt-4 border-t sm:justify-between items-center">
+          <DialogFooter className="border-t border-[var(--line)] pt-4 sm:justify-between">
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               onClick={() => setDialogOpen(false)}
             >
               Batal
@@ -552,18 +554,8 @@ export function StaffInputDialog(props: StaffInputDialogProps) {
               type="button"
               onClick={handleSave}
               disabled={!canPhase2Action || submitting || loadingDetail}
-              className="gap-2 w-full sm:w-auto"
             >
-              {submitting ? (
-                <>
-                  <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />{" "}
-                  Menyimpan...
-                </>
-              ) : (
-                <>
-                  <Save className="w-4 h-4" /> Simpan
-                </>
-              )}
+              {submitting ? "Menyimpan..." : "Simpan"}
             </Button>
           </DialogFooter>
         </DialogContent>

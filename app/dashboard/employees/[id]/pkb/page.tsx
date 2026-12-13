@@ -2,18 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { Button } from "@/components/ui/form/button";
 import { Input } from "@/components/ui/form/input";
-import { Label } from "@/components/ui/form/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
-import { Alert, AlertDescription } from "@/components/ui/feedback/alert";
-import { ArrowLeft, Printer, Download, Save, Upload, Eye } from "lucide-react";
 import { employeeAPI } from "@/lib/api";
 import { printPKBPDF, downloadPKBPDF } from "@/lib/utils";
 import type { PKBData, TipeUpahPKB } from "@/lib/pkb-template";
@@ -26,6 +15,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/form/select";
+import {
+  PageHeader,
+  BentoGrid,
+  BentoTile,
+  StickyActionBar,
+  ErrorBanner,
+  LoadingSkeleton,
+  StatusText,
+} from "@/components/ui/hrd";
 
 // Infer tipe upah dari divisi
 function inferTipeUpah(divisi?: string): TipeUpahPKB {
@@ -294,77 +292,49 @@ export default function PKBPage() {
   };
 
   if (loading) {
-    return (
-      <div className="flex flex-1 flex-col gap-4 p-4">
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => router.back()}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <h1 className="text-3xl font-bold tracking-tight mb-4">
-            Generate PKB
-          </h1>
-        </div>
-        <p className="text-muted-foreground">Memuat data karyawan...</p>
-      </div>
-    );
+    return <LoadingSkeleton variant="detail" />;
   }
 
   if (error || !employee) {
     return (
-      <div className="flex flex-1 flex-col gap-4 p-4">
-        <div className="flex items-center gap-4">
-          <Button variant="ghost" size="icon" onClick={() => router.back()}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <h1 className="text-3xl font-bold tracking-tight mb-4">
-            Generate PKB
-          </h1>
-        </div>
-        <Alert variant="destructive">
-          <AlertDescription>{error || "Karyawan tidak ditemukan"}</AlertDescription>
-        </Alert>
-        <Button variant="outline" onClick={() => router.push("/dashboard/employees")}>
-          Kembali ke Daftar Karyawan
-        </Button>
-      </div>
+      <ErrorBanner
+        message={error || "Karyawan tidak ditemukan"}
+        onRetry={() => router.push("/dashboard/employees")}
+        retryLabel="Kembali ke karyawan"
+      />
     );
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4">
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => router.back()}>
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
-        <h1 className="text-3xl font-bold tracking-tight mb-4">
-          Generate Perjanjian Kerja Bersama (PKB)
-        </h1>
-      </div>
+    <div>
+      <PageHeader
+        backHref={`/dashboard/employees/${employeeId}`}
+        backLabel="Kembali ke detail karyawan"
+        title="Generate Perjanjian Kerja Bersama (PKB)"
+        description="Sesuaikan data pihak I, pihak II, ketentuan upah, dan cetak PKB"
+      />
 
       {pdfError && (
-        <Alert variant="destructive">
-          <AlertDescription>{pdfError}</AlertDescription>
-        </Alert>
+        <div className="mb-3.5">
+          <ErrorBanner message={pdfError} />
+        </div>
       )}
       {saveSuccess && (
-        <Alert className="border-zinc-200 bg-zinc-50">
-          <AlertDescription className="text-zinc-900">{saveSuccess}</AlertDescription>
-        </Alert>
+        <div className="hrd-tile mb-3.5 border-[var(--ok)] text-[var(--ok)] text-[14px]">
+          {saveSuccess}
+        </div>
       )}
 
-      <form className="space-y-6">
-        {/* Pihak I - Perusahaan */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Pihak I (Perusahaan)</CardTitle>
-            <CardDescription>
-              Data perwakilan perusahaan - default Moch Syaeful Ikhsan
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="pihak1Nama">Nama</Label>
+      <form>
+        <BentoGrid>
+          <BentoTile
+            span={6}
+            title="Pihak I (Perusahaan)"
+            subtitle="Data perwakilan perusahaan — default Moch Syaeful Ikhsan"
+          >
+            <div className="hrd-form cols1">
+              <div className="hrd-field">
+                <label htmlFor="pihak1Nama">Nama</label>
                 <Input
                   id="pihak1Nama"
                   value={formData.pihak1Nama ?? ""}
@@ -372,8 +342,8 @@ export default function PKBPage() {
                   placeholder="Moch Syaeful Ikhsan"
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="pihak1Nik">NIK</Label>
+              <div className="hrd-field">
+                <label htmlFor="pihak1Nik">NIK</label>
                 <Input
                   id="pihak1Nik"
                   value={formData.pihak1Nik ?? ""}
@@ -381,8 +351,8 @@ export default function PKBPage() {
                   placeholder="3279011207160002"
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="pihak1Jabatan">Jabatan</Label>
+              <div className="hrd-field">
+                <label htmlFor="pihak1Jabatan">Jabatan</label>
                 <Input
                   id="pihak1Jabatan"
                   value={formData.pihak1Jabatan ?? ""}
@@ -390,59 +360,62 @@ export default function PKBPage() {
                   placeholder="Direktur"
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="pihak1TandaTangan">Tanda Tangan (Nama di bawah)</Label>
+              <div className="hrd-field">
+                <label htmlFor="pihak1TandaTangan">
+                  Tanda tangan (nama di bawah)
+                </label>
                 <Input
                   id="pihak1TandaTangan"
                   value={formData.pihak1TandaTangan ?? ""}
-                  onChange={(e) => handleChange("pihak1TandaTangan", e.target.value)}
+                  onChange={(e) =>
+                    handleChange("pihak1TandaTangan", e.target.value)
+                  }
                   placeholder="Moch Syaeful Ikhsan"
                 />
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </BentoTile>
 
-        {/* Pihak II - Karyawan */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Pihak II (Karyawan)</CardTitle>
-            <CardDescription>
-              Data karyawan terisi otomatis dari profil (divisi, role, gaji, alamat). Bisa diedit jika perlu.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="pihak2Nama">Nama</Label>
+          <BentoTile
+            span={6}
+            title="Pihak II (Karyawan)"
+            subtitle="Terisi otomatis dari profil karyawan; dapat disesuaikan"
+          >
+            <div className="hrd-form">
+              <div className="hrd-field">
+                <label htmlFor="pihak2Nama">Nama</label>
                 <Input
                   id="pihak2Nama"
                   value={formData.pihak2Nama ?? ""}
                   onChange={(e) => handleChange("pihak2Nama", e.target.value)}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="pihak2Nik">NIK</Label>
+              <div className="hrd-field">
+                <label htmlFor="pihak2Nik">NIK</label>
                 <Input
                   id="pihak2Nik"
                   value={formData.pihak2Nik ?? ""}
                   onChange={(e) => handleChange("pihak2Nik", e.target.value)}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="pihak2Jabatan">Divisi</Label>
+              <div className="hrd-field">
+                <label htmlFor="pihak2Jabatan">Divisi</label>
                 <Input
                   id="pihak2Jabatan"
                   value={formData.pihak2Jabatan ?? ""}
-                  onChange={(e) => handleChange("pihak2Jabatan", e.target.value)}
+                  onChange={(e) =>
+                    handleChange("pihak2Jabatan", e.target.value)
+                  }
                   placeholder="Contoh: BLENDING, PACKING, SALES"
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="peranKaryawan">Role Karyawan</Label>
+              <div className="hrd-field">
+                <label htmlFor="peranKaryawan">Role karyawan</label>
                 <Select
                   value={(formData.peranKaryawan as string) ?? "Karyawan"}
-                  onValueChange={(v) => handleChange("peranKaryawan" as keyof PKBData, v)}
+                  onValueChange={(v) =>
+                    handleChange("peranKaryawan" as keyof PKBData, v)
+                  }
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Pilih role" />
@@ -456,39 +429,38 @@ export default function PKBPage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2 md:col-span-2">
-                <Label htmlFor="pihak2Alamat">Alamat</Label>
+              <div className="hrd-field full">
+                <label htmlFor="pihak2Alamat">Alamat</label>
                 <Input
                   id="pihak2Alamat"
                   value={formData.pihak2Alamat ?? ""}
                   onChange={(e) => handleChange("pihak2Alamat", e.target.value)}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="pihak2TandaTangan">Tanda Tangan (Nama di bawah)</Label>
+              <div className="hrd-field full">
+                <label htmlFor="pihak2TandaTangan">
+                  Tanda tangan (nama di bawah)
+                </label>
                 <Input
                   id="pihak2TandaTangan"
                   value={formData.pihak2TandaTangan ?? ""}
-                  onChange={(e) => handleChange("pihak2TandaTangan", e.target.value)}
+                  onChange={(e) =>
+                    handleChange("pihak2TandaTangan", e.target.value)
+                  }
                   placeholder="Sesuai nama karyawan"
                 />
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </BentoTile>
 
-        {/* Ketentuan Upah - berbeda per divisi */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Ketentuan Upah</CardTitle>
-            <CardDescription>
-              Pilih tipe upah sesuai divisi/jabatan karyawan. Teks di dokumen PKB akan menyesuaikan.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="tipeUpah">Tipe Upah (Divisi)</Label>
+          <BentoTile
+            span={8}
+            title="Ketentuan upah"
+            subtitle="Pilih tipe upah sesuai divisi atau jabatan karyawan"
+          >
+            <div className="hrd-form">
+              <div className="hrd-field">
+                <label htmlFor="tipeUpah">Tipe upah (divisi)</label>
                 <Select
                   value={formData.tipeUpah ?? "per_pack"}
                   onValueChange={(v) => handleChange("tipeUpah", v)}
@@ -506,10 +478,22 @@ export default function PKBPage() {
                 </Select>
               </div>
 
+              <div className="hrd-field">
+                <label htmlFor="tanggalPerjanjian">Tanggal perjanjian</label>
+                <Input
+                  id="tanggalPerjanjian"
+                  type="date"
+                  value={formData.tanggalPerjanjian ?? ""}
+                  onChange={(e) =>
+                    handleChange("tanggalPerjanjian", e.target.value)
+                  }
+                />
+              </div>
+
               {(formData.tipeUpah ?? "per_pack") === "per_pack" && (
                 <>
-                  <div className="space-y-2">
-                    <Label htmlFor="nominalUpah">Upah per Pack (Rp)</Label>
+                  <div className="hrd-field">
+                    <label htmlFor="nominalUpah">Upah per pack (Rp)</label>
                     <Input
                       id="nominalUpah"
                       type="number"
@@ -520,14 +504,21 @@ export default function PKBPage() {
                       }}
                     />
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="bonusNominal">Bonus per Pack jika target terlampaui (Rp)</Label>
+                  <div className="hrd-field">
+                    <label htmlFor="bonusNominal">
+                      Bonus per pack jika target terlampaui (Rp)
+                    </label>
                     <Input
                       id="bonusNominal"
                       type="number"
-                      value={formData.bonusNominal ?? formData.bonusPerPack ?? 250}
+                      value={
+                        formData.bonusNominal ?? formData.bonusPerPack ?? 250
+                      }
                       onChange={(e) => {
-                        handleChange("bonusNominal", Number(e.target.value) || 0);
+                        handleChange(
+                          "bonusNominal",
+                          Number(e.target.value) || 0
+                        );
                         handleChange("bonusPerPack", Number(e.target.value) || 0);
                       }}
                     />
@@ -536,8 +527,8 @@ export default function PKBPage() {
               )}
 
               {(formData.tipeUpah ?? "per_pack") === "per_kg" && (
-                <div className="space-y-2">
-                  <Label htmlFor="nominalUpahKg">Upah per Kilogram (Rp)</Label>
+                <div className="hrd-field full">
+                  <label htmlFor="nominalUpahKg">Upah per kilogram (Rp)</label>
                   <Input
                     id="nominalUpahKg"
                     type="number"
@@ -547,97 +538,103 @@ export default function PKBPage() {
                       handleChange("upahPerPack", Number(e.target.value) || 0);
                     }}
                   />
-                  <p className="text-xs text-muted-foreground">
+                  <span className="hrd-hint">
                     Teks: &quot;sebesar Rp. X / kilogram&quot;
-                  </p>
+                  </span>
                 </div>
               )}
 
               {(formData.tipeUpah ?? "per_pack") === "per_hari" && (
                 <>
-                  <div className="space-y-2">
-                    <Label htmlFor="nominalUpahHari">Upah per Hari (Rp)</Label>
+                  <div className="hrd-field">
+                    <label htmlFor="nominalUpahHari">Upah per hari (Rp)</label>
                     <Input
                       id="nominalUpahHari"
                       type="number"
-                      value={formData.nominalUpah ?? formData.upahPerPack ?? 68450}
+                      value={
+                        formData.nominalUpah ?? formData.upahPerPack ?? 68450
+                      }
                       onChange={(e) => {
-                        handleChange("nominalUpah", Number(e.target.value) || 0);
+                        handleChange(
+                          "nominalUpah",
+                          Number(e.target.value) || 0
+                        );
                         handleChange("upahPerPack", Number(e.target.value) || 0);
                       }}
                     />
                   </div>
-                  <div className="space-y-2 md:col-span-2">
-                    <Label htmlFor="catatanPembayaran">Catatan Pembayaran</Label>
+                  <div className="hrd-field">
+                    <label htmlFor="catatanPembayaran">Catatan pembayaran</label>
                     <Input
                       id="catatanPembayaran"
-                      value={formData.catatanPembayaran ?? "yang akan dibayarkan setiap hari Sabtu"}
-                      onChange={(e) => handleChange("catatanPembayaran", e.target.value)}
+                      value={
+                        formData.catatanPembayaran ??
+                        "yang akan dibayarkan setiap hari Sabtu"
+                      }
+                      onChange={(e) =>
+                        handleChange("catatanPembayaran", e.target.value)
+                      }
                       placeholder="yang akan dibayarkan setiap hari Sabtu"
                     />
-                    <p className="text-xs text-muted-foreground">
-                      Contoh: &quot;yang akan dibayarkan setiap hari Sabtu&quot;
-                    </p>
                   </div>
                 </>
               )}
 
               {(formData.tipeUpah ?? "per_pack") === "per_bulan" && (
                 <>
-                  <div className="space-y-2">
-                    <Label htmlFor="nominalUpahBulan">Gaji per Bulan (Rp)</Label>
+                  <div className="hrd-field">
+                    <label htmlFor="nominalUpahBulan">
+                      Gaji per bulan (Rp)
+                    </label>
                     <Input
                       id="nominalUpahBulan"
                       type="number"
-                      value={formData.nominalUpah ?? formData.upahPerPack ?? 1500000}
+                      value={
+                        formData.nominalUpah ?? formData.upahPerPack ?? 1500000
+                      }
                       onChange={(e) => {
-                        handleChange("nominalUpah", Number(e.target.value) || 0);
+                        handleChange(
+                          "nominalUpah",
+                          Number(e.target.value) || 0
+                        );
                         handleChange("upahPerPack", Number(e.target.value) || 0);
                       }}
                     />
                   </div>
-                  <div className="space-y-2 md:col-span-2">
-                    <Label htmlFor="catatanPembayaranBulanan">Catatan Pembayaran</Label>
+                  <div className="hrd-field">
+                    <label htmlFor="catatanPembayaranBulanan">
+                      Catatan pembayaran
+                    </label>
                     <Input
                       id="catatanPembayaranBulanan"
-                      value={formData.catatanPembayaran ?? "yang akan dibayarkan setiap akhir bulan"}
-                      onChange={(e) => handleChange("catatanPembayaran", e.target.value)}
+                      value={
+                        formData.catatanPembayaran ??
+                        "yang akan dibayarkan setiap akhir bulan"
+                      }
+                      onChange={(e) =>
+                        handleChange("catatanPembayaran", e.target.value)
+                      }
                       placeholder="yang akan dibayarkan setiap akhir bulan"
                     />
                   </div>
                 </>
               )}
-
-              <div className="space-y-2">
-                <Label htmlFor="tanggalPerjanjian">Tanggal Perjanjian</Label>
-                <Input
-                  id="tanggalPerjanjian"
-                  type="date"
-                  value={formData.tanggalPerjanjian ?? ""}
-                  onChange={(e) => handleChange("tanggalPerjanjian", e.target.value)}
-                />
-              </div>
             </div>
-          </CardContent>
-        </Card>
+          </BentoTile>
 
-        {/* Upload PKB Tandatangan */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Upload PKB Tandatangan</CardTitle>
-            <CardDescription>
-              Upload hasil scan/foto PKB yang sudah ditandatangani karyawan
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center gap-4">
-              <label htmlFor="upload-pkb-ttd" className="cursor-pointer">
-                <Button type="button" variant="outline" asChild disabled={uploadingPkb}>
-                  <span>
-                    <Upload className="h-4 w-4 mr-2" />
-                    {uploadingPkb ? "Mengupload..." : "Pilih File PKB Tandatangan"}
-                  </span>
-                </Button>
+          <BentoTile
+            span={4}
+            title="Upload PKB tandatangan"
+            subtitle="Upload hasil scan/foto PKB yang sudah ditandatangani"
+          >
+            <div className="grid gap-3">
+              <label
+                htmlFor="upload-pkb-ttd"
+                className="hrd-btn cursor-pointer"
+              >
+                {uploadingPkb
+                  ? "Mengupload..."
+                  : "Pilih file PKB tandatangan"}
               </label>
               <input
                 id="upload-pkb-ttd"
@@ -648,62 +645,68 @@ export default function PKBPage() {
                 disabled={uploadingPkb}
               />
               {pkbDokumenTtd && (
-                <span className="text-sm text-zinc-700">✓ Dokumen tersimpan</span>
+                <StatusText tone="ok">Dokumen tersimpan</StatusText>
               )}
             </div>
-          </CardContent>
-        </Card>
+          </BentoTile>
 
-        {/* Actions */}
-        <div className="flex flex-wrap gap-4">
-          <Button type="button" variant="outline" onClick={() => router.back()}>
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Kembali
-          </Button>
-          <Button
-            type="button"
-            variant="default"
-            onClick={handleSave}
-            disabled={saving}
-          >
-            <Save className="h-4 w-4 mr-2" />
-            {saving ? "Menyimpan..." : "Simpan PKB"}
-          </Button>
-          <Button type="button" variant="outline" onClick={handlePreview} disabled={loadingPreview}>
-            <Eye className="h-4 w-4 mr-2" />
-            {loadingPreview ? "Memuat..." : "Preview PKB"}
-          </Button>
-          <Button type="button" onClick={handlePrint}>
-            <Printer className="h-4 w-4 mr-2" />
-            Print PKB
-          </Button>
-          <Button type="button" variant="secondary" onClick={handleDownload}>
-            <Download className="h-4 w-4 mr-2" />
-            Download PKB
-          </Button>
-        </div>
-
-        {/* Preview PKB */}
-        {previewHtml && (
-          <Card>
-            <CardHeader>
-              <CardTitle>Preview Perjanjian Kerja Bersama</CardTitle>
-              <CardDescription>
-                Tampilan dokumen PKB sesuai data yang diisi. Gunakan Print atau Download untuk mencetak.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="border rounded-lg overflow-hidden bg-white">
+          {previewHtml && (
+            <BentoTile
+              span={12}
+              title="Preview Perjanjian Kerja Bersama"
+              subtitle="Tampilan dokumen sesuai data yang diisi (area kertas tetap putih)"
+            >
+              <div className="hrd-paper overflow-hidden p-0">
                 <iframe
                   srcDoc={previewHtml}
                   title="Preview PKB"
-                  className="w-full min-h-[600px] border-0"
+                  className="w-full min-h-[600px] border-0 bg-white"
                   sandbox="allow-same-origin"
                 />
               </div>
-            </CardContent>
-          </Card>
-        )}
+            </BentoTile>
+          )}
+        </BentoGrid>
+
+        <StickyActionBar>
+          <button
+            type="button"
+            className="hrd-btn"
+            onClick={() => router.back()}
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            className="hrd-btn"
+            onClick={handlePreview}
+            disabled={loadingPreview}
+          >
+            {loadingPreview ? "Memuat..." : "Preview PKB"}
+          </button>
+          <button
+            type="button"
+            className="hrd-btn"
+            onClick={handleDownload}
+          >
+            Download PKB
+          </button>
+          <button
+            type="button"
+            className="hrd-btn"
+            onClick={handlePrint}
+          >
+            Print PKB
+          </button>
+          <button
+            type="button"
+            className="hrd-btn primary"
+            onClick={handleSave}
+            disabled={saving}
+          >
+            {saving ? "Menyimpan..." : "Simpan PKB"}
+          </button>
+        </StickyActionBar>
       </form>
     </div>
   );

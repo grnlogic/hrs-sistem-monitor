@@ -4,11 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import { Alert, AlertDescription } from "@/components/ui/feedback/alert";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
+  ErrorBanner,
+  LoadingSkeleton,
+  PageHeader,
+} from "@/components/ui/hrd";
 import {
   attendanceAPI,
   employeeAPI,
@@ -26,10 +25,6 @@ import {
   type NonStaffSlipExportPayload,
 } from "@/lib/salary-slip-pdf";
 import { formatCurrency } from "@/lib/utils";
-import {
-  CheckCircle2,
-  ArrowRight,
-} from "lucide-react";
 
 // Shared types and utilities
 import {
@@ -87,7 +82,7 @@ function toPeriodKey(karyawanId: string, periodeAwal: string, periodeAkhir: stri
 }
 
 function isNonStaff(employee: EmployeeRow): boolean {
-  if (Number(employee.gajiPerBulan || 0) > 0) return false;
+  if (Number((employee as EmployeeRow & { gajiPerBulan?: number }).gajiPerBulan || 0) > 0) return false;
   const status = employee.statusKaryawan.toLowerCase();
   const divisi = employee.departemen.toLowerCase();
   if (status.includes("non")) return true;
@@ -1728,88 +1723,74 @@ export function NonStaffSalaryWorkflow() {
   }, [snapshotRows, inputsBySalaryId]);
 
   if (status === "loading") {
-    return <div className="p-6 text-sm">Memuat sesi...</div>;
+    return <LoadingSkeleton variant="table" />;
   }
 
   return (
-    <div className="space-y-6 p-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Gaji Non-Staff</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-sm text-muted-foreground">
-          <p>Periode aktif: <span className="font-semibold text-foreground">{formatPeriod(startDate, endDate)}</span></p>
-        </CardContent>
-      </Card>
+    <div className="space-y-4">
+      <PageHeader
+        title="Gaji Non-Staff"
+        description={
+          <span>
+            Upah mingguan karyawan pabrik berdasarkan kehadiran harian · Periode aktif:{" "}
+            <strong className="font-medium text-[var(--ink)]">
+              {formatPeriod(startDate, endDate)}
+            </strong>
+          </span>
+        }
+      />
 
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex flex-col md:flex-row items-center gap-4">
-            {[
-              { id: 1, label: "Review Data", desc: "Periksa absensi" },
-              { id: 2, label: "Input Bonus & Potongan", desc: "Sesuaikan gaji" },
-              { id: 3, label: "Finalisasi & Export", desc: "Simpan & cetak" }
-            ].map((s, i, arr) => {
-              const active = step === s.id;
-              const done = completedStep >= s.id;
-              const clickable = done || active;
-              
-              return (
-                <div key={s.id} className="flex items-center w-full">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!clickable) return;
-                      setStep(s.id as Step);
-                    }}
-                    className={`flex items-center gap-3 w-full p-3 rounded-lg transition-all duration-200 ${
-                      active ? "bg-primary/10 border border-primary/20 shadow-sm" : 
-                      done ? "hover:bg-accent border border-transparent cursor-pointer" : 
-                      "opacity-50 cursor-not-allowed border border-transparent"
-                    }`}
-                  >
-                    <div className={`flex items-center justify-center w-8 h-8 rounded-full font-bold text-sm shrink-0 ${
-                      active ? "bg-primary text-primary-foreground shadow-sm" :
-                      done ? "bg-success text-success-foreground" :
-                      "bg-muted text-muted-foreground"
-                    }`}>
-                      {done && !active ? <CheckCircle2 className="w-5 h-5" /> : s.id}
-                    </div>
-                    <div className="text-left">
-                      <p className={`text-sm font-bold ${active ? "text-primary" : "text-foreground"}`}>{s.label}</p>
-                      <p className="text-xs text-muted-foreground hidden sm:block">{s.desc}</p>
-                    </div>
-                  </button>
-                  {i < arr.length - 1 && (
-                    <ArrowRight className="hidden md:block mx-2 text-muted-foreground/30 w-5 h-5 shrink-0" />
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </CardContent>
-      </Card>
+      <ol className="hrd-steps">
+        {[
+          { id: 1, label: "Review data" },
+          { id: 2, label: "Bonus & potongan" },
+          { id: 3, label: "Finalisasi & export" },
+        ].map((s) => {
+          const active = step === s.id;
+          const done = completedStep >= s.id;
+          const clickable = done || active;
+          return (
+            <li
+              key={s.id}
+              className={active ? "cur" : done ? "done" : ""}
+            >
+              <button
+                type="button"
+                disabled={!clickable}
+                onClick={() => {
+                  if (!clickable) return;
+                  setStep(s.id as Step);
+                }}
+                className="flex w-full items-center gap-2 text-left text-inherit disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+              >
+                <b>{String(s.id).padStart(2, "0")}</b>
+                <span>/ {s.label}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
 
-      {error ? (
-        <Alert>
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
+      {error ? <ErrorBanner message={error} /> : null}
 
       {message ? (
-        <Alert>
-          <AlertDescription>{message}</AlertDescription>
-        </Alert>
+        <section
+          role="status"
+          className="hrd-tile border-l-2 border-l-[var(--accent)]"
+        >
+          <p className="text-[14px] text-[var(--ink)]">{message}</p>
+        </section>
       ) : null}
 
       {toast ? (
         <div className="fixed right-5 top-5 z-50">
           <div
-            className={`rounded-md border px-4 py-2 text-sm shadow-sm ${
-              toast.type === "success"
-                ? "bg-secondary text-secondary-foreground"
-                : "bg-secondary text-secondary-foreground"
-            }`}
+            className="border border-[var(--line)] bg-[var(--surface)] px-4 py-3 text-[14px] text-[var(--ink)]"
+            style={{
+              borderLeftWidth: 3,
+              borderLeftColor:
+                toast.type === "success" ? "var(--ok)" : "var(--danger)",
+            }}
           >
             {toast.message}
           </div>

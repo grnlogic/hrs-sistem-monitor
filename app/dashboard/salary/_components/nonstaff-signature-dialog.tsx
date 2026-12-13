@@ -63,7 +63,7 @@ export function NonStaffSignatureDialog(props: NonStaffSignatureDialogProps) {
         onCancel();
       }
     }}>
-      <DialogContent className="sm:max-w-md rounded-2xl">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Informasi Penandatangan Rekapitulasi</DialogTitle>
           <DialogDescription>
@@ -72,89 +72,65 @@ export function NonStaffSignatureDialog(props: NonStaffSignatureDialogProps) {
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-2">
-          <div>
-            <label className="text-xs font-semibold text-zinc-600 block mb-1">
-              Diketahui Oleh (Nama / Jabatan)
-            </label>
+          <div className="hrd-field">
+            <label>Diketahui Oleh (Nama / Jabatan)</label>
             <Input
               type="text"
               required
               placeholder="Contoh: SELVIE GUSTIARINI"
               value={diketahuiOleh}
               onChange={(e) => setDiketahuiOleh(e.target.value)}
-              className="rounded-xl h-10 px-3 py-1"
             />
           </div>
 
-          <div>
-            <label className="text-xs font-semibold text-zinc-600 block mb-1">
-              Dibuat Oleh (Nama / Staff Payroll)
-            </label>
+          <div className="hrd-field">
+            <label>Dibuat Oleh (Nama / Staff Payroll)</label>
             <Input
               type="text"
               required
               placeholder="Contoh: SUCI"
               value={dibuatOleh}
               onChange={(e) => setDibuatOleh(e.target.value)}
-              className="rounded-xl h-10 px-3 py-1"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-semibold text-zinc-600 block mb-1">
-                Kikiping Oleh (Opsional)
-              </label>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="hrd-field">
+              <label>Kikiping Oleh (Opsional)</label>
               <Input
                 type="text"
                 placeholder="Contoh: SELVIE / JONI"
                 value={kikipingOleh}
                 onChange={(e) => setKikipingOleh(e.target.value)}
-                className="rounded-xl h-10 px-3 py-1 text-sm"
               />
             </div>
-            <div>
-              <label className="text-xs font-semibold text-zinc-600 block mb-1">
-                Nominal Kikiping (Opsional)
-              </label>
+            <div className="hrd-field">
+              <label>Nominal Kikiping (Opsional)</label>
               <Input
                 type="number"
                 min={0}
                 placeholder="0"
                 value={kikipingNominal || 0}
                 onChange={(e) => setKikipingNominal(Number(e.target.value || 0))}
-                className="rounded-xl h-10 px-3 py-1 text-sm"
               />
             </div>
           </div>
 
-          <div>
-            <label className="text-xs font-semibold text-zinc-600 block mb-1">
-              Catatan Rekapitulasi (Opsional)
-            </label>
+          <div className="hrd-field">
+            <label>Catatan Rekapitulasi (Opsional)</label>
             <textarea
               placeholder="Masukkan catatan khusus jika diperlukan..."
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
-              className="w-full text-sm rounded-xl border border-zinc-200 p-3 min-h-[80px] focus:outline-none focus:ring-1 focus:ring-zinc-400 focus:border-zinc-400"
+              className="min-h-[88px] w-full border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-[14px] text-[var(--ink)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
             />
           </div>
 
-          <DialogFooter className="pt-4 border-t flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={onCancel}
-              className="rounded-xl text-zinc-500 hover:bg-zinc-100"
-            >
+          <DialogFooter className="border-t border-[var(--line)] pt-4 flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={onCancel}>
               Batal
             </Button>
-            <Button
-              type="submit"
-              className="bg-zinc-950 hover:bg-zinc-800 text-white rounded-xl font-semibold shadow-sm px-4"
-            >
-              Lanjutkan ke Rekap
-            </Button>
+            <Button type="submit">Lanjutkan ke Rekap</Button>
           </DialogFooter>
         </form>
       </DialogContent>

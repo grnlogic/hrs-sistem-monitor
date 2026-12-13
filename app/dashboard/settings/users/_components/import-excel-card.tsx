@@ -1,24 +1,9 @@
 "use client";
 
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/display/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/display/table";
+import { BentoTile, Tag } from "@/components/ui/hrd";
 import { Button } from "@/components/ui/form/button";
 import { Input } from "@/components/ui/form/input";
 import { Alert, AlertDescription } from "@/components/ui/feedback/alert";
-import { Download, Upload, Loader2 } from "lucide-react";
 import type { ImportErrorRow, ImportSummary } from "./types";
 
 const IMPORT_GUIDE_ROWS = [
@@ -83,71 +68,75 @@ export function ImportExcelCard({
   onImport,
 }: ImportExcelCardProps) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Import Massal Karyawan</CardTitle>
-        <CardDescription>
-          Download template Excel, isi data karyawan, lalu upload kembali untuk import massal.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        <div className="rounded-lg border bg-zinc-50 p-4 space-y-3">
-          <p className="text-sm font-semibold">Tutorial Pengisian (Agar Tidak Salah Ketik)</p>
-          <p className="text-sm text-muted-foreground">
+    <BentoTile title="Import Massal Karyawan">
+      <p className="mb-4 text-[14px] text-[var(--ink2)]">
+        Download template Excel, isi data karyawan, lalu upload kembali untuk import massal.
+      </p>
+
+      <div className="space-y-5">
+        <div className="border border-[var(--line)] bg-[var(--sunken)] p-4 space-y-3">
+          <p className="text-[14px] font-medium text-[var(--ink)]">
+            Tutorial Pengisian (Agar Tidak Salah Ketik)
+          </p>
+          <p className="text-[14px] text-[var(--ink2)]">
             Pastikan nilai kolom mengikuti format berikut supaya proses import tidak gagal.
           </p>
-          <div className="overflow-x-auto rounded-md border bg-white">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Kolom</TableHead>
-                  <TableHead>Nilai yang Benar</TableHead>
-                  <TableHead>Catatan</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+          <div className="hrd-tbl">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kolom</th>
+                  <th>Nilai yang Benar</th>
+                  <th>Catatan</th>
+                </tr>
+              </thead>
+              <tbody>
                 {IMPORT_GUIDE_ROWS.map((item) => (
-                  <TableRow key={item.kolom}>
-                    <TableCell className="font-medium">{item.kolom}</TableCell>
-                    <TableCell>{item.nilai}</TableCell>
-                    <TableCell>{item.catatan}</TableCell>
-                  </TableRow>
+                  <tr key={item.kolom}>
+                    <td className="font-medium text-[var(--ink)]">
+                      {item.kolom}
+                    </td>
+                    <td>{item.nilai}</td>
+                    <td className="text-[var(--ink2)]">{item.catatan}</td>
+                  </tr>
                 ))}
-              </TableBody>
-            </Table>
+              </tbody>
+            </table>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Tips: gunakan tombol <span className="font-semibold">Download Template Excel</span> agar nama kolom dan contoh nilai sudah sesuai standar sistem.
+          <p className="text-[14px] text-[var(--ink2)]">
+            Tips: gunakan tombol{" "}
+            <strong className="font-medium text-[var(--ink)]">
+              Download Template Excel
+            </strong>{" "}
+            agar nama kolom dan contoh nilai sudah sesuai standar sistem.
           </p>
         </div>
 
         <div className="space-y-2">
-          <p className="text-sm">1. Download template Excel, isi data karyawan, lalu upload kembali.</p>
+          <p className="text-[14px] text-[var(--ink)]">
+            1. Download template Excel, isi data karyawan, lalu upload kembali.
+          </p>
           <Button type="button" variant="outline" onClick={onDownloadTemplate}>
-            <Download className="h-4 w-4 mr-2" />
             Download Template Excel
           </Button>
         </div>
 
         <div className="space-y-2">
-          <p className="text-sm">2. Upload file Excel yang sudah diisi:</p>
+          <p className="text-[14px] text-[var(--ink)]">
+            2. Upload file Excel yang sudah diisi:
+          </p>
           <div className="flex flex-col md:flex-row md:items-center gap-3">
-            <Input
-              type="file"
-              accept=".xlsx"
-              onChange={onFileChange}
-            />
-            <Button type="button" onClick={onImport} disabled={isImporting || !selectedImportFile}>
-              {isImporting ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-              ) : (
-                <Upload className="h-4 w-4 mr-2" />
-              )}
+            <Input type="file" accept=".xlsx" onChange={onFileChange} />
+            <Button
+              type="button"
+              onClick={onImport}
+              disabled={isImporting || !selectedImportFile}
+            >
               {isImporting ? "Sedang Memproses..." : "Upload & Import"}
             </Button>
           </div>
           {isImporting && (
-            <p className="text-sm text-zinc-700 font-medium animate-pulse mt-2">
+            <p className="text-[14px] text-[var(--ink)] font-medium mt-2">
               Sedang mengupload dan memproses data Excel, mohon tunggu...
             </p>
           )}
@@ -167,57 +156,74 @@ export function ImportExcelCard({
 
         {importSummary && (
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-            <div className="rounded border p-3">
-              <p className="text-xs text-muted-foreground">Total</p>
-              <p className="text-lg font-semibold">{importSummary.total}</p>
+            <div className="border border-[var(--line)] bg-[var(--sunken)] p-3">
+              <p className="text-[14px] text-[var(--ink2)]">Total</p>
+              <p className="text-[18px] font-bold tabular-nums text-[var(--ink)]">
+                {importSummary.total}
+              </p>
             </div>
-            <div className="rounded border p-3">
-              <p className="text-xs text-muted-foreground">Valid</p>
-              <p className="text-lg font-semibold">{importSummary.valid}</p>
+            <div className="border border-[var(--line)] bg-[var(--sunken)] p-3">
+              <p className="text-[14px] text-[var(--ink2)]">Valid</p>
+              <p className="text-[18px] font-bold tabular-nums text-[var(--ink)]">
+                {importSummary.valid}
+              </p>
             </div>
-            <div className="rounded border p-3">
-              <p className="text-xs text-muted-foreground">Invalid</p>
-              <p className="text-lg font-semibold">{importSummary.invalid}</p>
+            <div className="border border-[var(--line)] bg-[var(--sunken)] p-3">
+              <p className="text-[14px] text-[var(--ink2)]">Invalid</p>
+              <p className="text-[18px] font-bold tabular-nums text-[var(--warn)]">
+                {importSummary.invalid}
+              </p>
             </div>
-            <div className="rounded border p-3">
-              <p className="text-xs text-muted-foreground">Berhasil Import</p>
-              <p className="text-lg font-semibold">{importSummary.imported}</p>
+            <div className="border border-[var(--line)] bg-[var(--sunken)] p-3">
+              <p className="text-[14px] text-[var(--ink2)]">Berhasil Import</p>
+              <p className="text-[18px] font-bold tabular-nums text-[var(--ok)]">
+                {importSummary.imported}
+              </p>
             </div>
-            <div className="rounded border p-3">
-              <p className="text-xs text-muted-foreground">Gagal API</p>
-              <p className="text-lg font-semibold">{importSummary.failed}</p>
+            <div className="border border-[var(--line)] bg-[var(--sunken)] p-3">
+              <p className="text-[14px] text-[var(--ink2)]">Gagal API</p>
+              <p className="text-[18px] font-bold tabular-nums text-[var(--danger)]">
+                {importSummary.failed}
+              </p>
             </div>
           </div>
         )}
 
         <div className="space-y-2">
-          <p className="text-sm font-medium">Hasil import muncul di sini</p>
+          <div className="flex items-center gap-2">
+            <p className="text-[14px] font-medium text-[var(--ink)]">
+              Hasil import
+            </p>
+            {importErrors.length > 0 && <Tag>{importErrors.length} error</Tag>}
+          </div>
           {importErrors.length > 0 ? (
-            <div className="rounded-md border overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Baris</TableHead>
-                    <TableHead>Nama</TableHead>
-                    <TableHead>Error</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+            <div className="hrd-tbl">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Baris</th>
+                    <th>Nama</th>
+                    <th>Error</th>
+                  </tr>
+                </thead>
+                <tbody>
                   {importErrors.map((item, index) => (
-                    <TableRow key={`${item.row}-${index}`}>
-                      <TableCell>{item.row}</TableCell>
-                      <TableCell>{item.nama}</TableCell>
-                      <TableCell>{item.error}</TableCell>
-                    </TableRow>
+                    <tr key={`${item.row}-${index}`}>
+                      <td className="right tabular-nums">{item.row}</td>
+                      <td>{item.nama}</td>
+                      <td className="text-[var(--danger)]">{item.error}</td>
+                    </tr>
                   ))}
-                </TableBody>
-              </Table>
+                </tbody>
+              </table>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">Belum ada error validasi.</p>
+            <p className="text-[14px] text-[var(--ink2)]">
+              Belum ada error validasi.
+            </p>
           )}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </BentoTile>
   );
 }

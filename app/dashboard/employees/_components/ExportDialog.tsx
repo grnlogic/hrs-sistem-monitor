@@ -7,7 +7,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/overlay/dialog";
-import { Download } from "lucide-react";
 import { Checkbox } from "@/components/ui/form/checkbox";
 
 interface ExportDialogProps {
@@ -44,26 +43,21 @@ export function ExportDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <Button variant="outline" onClick={onOpenDialog}>
-        <Download className="h-4 w-4 mr-2" />
-        Export Data
+        Export data
       </Button>
-      <DialogContent className="max-w-lg">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Export Data Karyawan</DialogTitle>
           <DialogDescription>
-            Pilih data yang ingin diekspor dan format file yang
-            diinginkan.
+            Pilih data yang ingin diekspor dan format file yang diinginkan.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-6">
-          {/* Format Selection */}
-          <div>
-            <label className="text-sm font-medium mb-3 block">
-              Format Export
-            </label>
+        <div className="grid gap-4">
+          <div className="hrd-field">
+            <label>Format export</label>
             <div className="flex gap-4">
-              <div className="flex items-center space-x-2">
+              <label className="hrd-check" htmlFor="pdf">
                 <input
                   type="radio"
                   id="pdf"
@@ -73,16 +67,10 @@ export function ExportDialog({
                   onChange={(e) =>
                     onExportFormatChange(e.target.value as "pdf" | "excel")
                   }
-                  className="h-4 w-4"
                 />
-                <label
-                  htmlFor="pdf"
-                  className="flex items-center text-sm"
-                >
-                  PDF
-                </label>
-              </div>
-              <div className="flex items-center space-x-2">
+                <span>PDF</span>
+              </label>
+              <label className="hrd-check" htmlFor="excel">
                 <input
                   type="radio"
                   id="excel"
@@ -92,66 +80,48 @@ export function ExportDialog({
                   onChange={(e) =>
                     onExportFormatChange(e.target.value as "pdf" | "excel")
                   }
-                  className="h-4 w-4"
                 />
-                <label
-                  htmlFor="excel"
-                  className="flex items-center text-sm"
-                >
-                  Excel
-                </label>
-              </div>
+                <span>Excel</span>
+              </label>
             </div>
           </div>
 
-          {/* Field Selection */}
-          <div>
-            <label className="text-sm font-medium mb-3 block">
-              Data yang Diekspor
-            </label>
-            <div className="space-y-2 max-h-60 overflow-y-auto border rounded-md p-3">
+          <div className="hrd-field">
+            <label>Data yang diekspor</label>
+            <div className="grid gap-2 max-h-60 overflow-y-auto rounded-lg border border-[var(--line)] bg-[var(--sunken)] p-3">
               {availableFields.map((field) => (
-                <div
+                <label
                   key={field.key}
-                  className="flex items-center space-x-2"
+                  htmlFor={field.key}
+                  className="flex items-center gap-2.5 cursor-pointer text-[14px]"
                 >
                   <Checkbox
                     id={field.key}
                     checked={selectedFields.includes(field.key)}
                     onCheckedChange={() => onFieldToggle(field.key)}
                   />
-                  <label htmlFor={field.key} className="text-sm">
-                    {field.label}
-                  </label>
-                </div>
+                  <span>{field.label}</span>
+                </label>
               ))}
             </div>
-            <p className="text-xs text-muted-foreground mt-2">
-              {selectedFields.length} dari {availableFields.length} field
-              dipilih
-            </p>
+            <span className="hrd-hint">
+              {selectedFields.length} dari {availableFields.length} field dipilih
+            </span>
           </div>
 
-          {/* Info */}
-          <div className="bg-zinc-50 p-3 rounded-md">
-            <p className="text-sm text-zinc-900">
-              <strong>Info:</strong> Data akan diekspor berdasarkan filter
-              yang sedang aktif. Saat ini akan mengekspor{" "}
-              {filteredCount} dari {totalCount} karyawan.
-            </p>
+          <div className="rounded-lg border border-[var(--line)] bg-[var(--sunken)] p-3 text-[14px] text-[var(--ink)]">
+            <b>Info:</b> Data akan diekspor berdasarkan filter yang sedang aktif.
+            Saat ini akan mengekspor {filteredCount} dari {totalCount} karyawan.
           </div>
 
           {!isSensitiveUnlocked && (
-            <div className="bg-zinc-50 p-3 rounded-md border border-zinc-200">
-              <p className="text-sm text-zinc-800">
-                Data sensitif terkunci. Masukkan password untuk membuka
-                akses export data penuh.
-              </p>
+            <div className="rounded-lg border border-[var(--warn)] bg-[var(--surface)] p-3 text-[14px] text-[var(--warn)]">
+              Data sensitif terkunci. Masukkan password untuk membuka akses export data penuh.
             </div>
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="gap-2">
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}

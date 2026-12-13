@@ -1,28 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/form/button";
 import { Input } from "@/components/ui/form/input";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/display/table";
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/display/avatar";
-import { Plus, Trash2 } from "lucide-react";
 import { getAllViolations, addViolation, deleteViolation, employeeAPI } from "@/lib/api";
 import {
   Select,
@@ -31,11 +10,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/form/select";
+import {
+  PageHeader,
+  BentoGrid,
+  BentoTile,
+  StatTile,
+  ErrorBanner,
+  LoadingSkeleton,
+} from "@/components/ui/hrd";
 
 export default function ViolationsPage() {
   const [violations, setViolations] = useState<any[]>([]);
   const [employees, setEmployees] = useState<any[]>([]);
-  const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({
     karyawanId: "",
     jenisPelanggaran: "",
@@ -80,7 +66,6 @@ export default function ViolationsPage() {
         catatan: form.catatan,
         tindakLanjut: form.tindakLanjut,
       });
-      setShowForm(false);
       setForm({
         karyawanId: "",
         jenisPelanggaran: "",
@@ -118,292 +103,297 @@ export default function ViolationsPage() {
   };
 
   if (isLoading) {
-    return (
-      <div className="flex flex-1 flex-col gap-4 p-4">
-        <div className="flex justify-center items-center h-64">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-zinc-900"></div>
-        </div>
-      </div>
-    );
+    return <LoadingSkeleton variant="table" />;
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">
-            Manajemen Pelanggaran
-          </h1>
-          <p className="text-muted-foreground">
-            Kelola pelanggaran dan sanksi karyawan
-          </p>
+    <div>
+      <PageHeader
+        title="Manajemen Pelanggaran"
+        description="Kelola pelanggaran dan sanksi karyawan"
+        actions={
+          <button
+            type="button"
+            className="hrd-btn primary"
+            onClick={() => {
+              document.getElementById("violation-form-tile")?.scrollIntoView({ block: "nearest" });
+              document.getElementById("v-jenis")?.focus();
+            }}
+          >
+            Tambah pelanggaran
+          </button>
+        }
+      />
+
+      {error && (
+        <div className="mb-3.5">
+          <ErrorBanner message={error} onRetry={fetchData} />
         </div>
-        <Button onClick={() => setShowForm(!showForm)}>
-          <Plus className="h-4 w-4 mr-2" />
-          Tambah Pelanggaran
-        </Button>
-      </div>
-      {showForm && (
-        <Card className="mb-4">
-          <CardHeader>
-            <CardTitle>Tambah Pelanggaran</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form
-              onSubmit={handleAdd}
-              className="grid grid-cols-1 md:grid-cols-2 gap-4"
-            >
-              <div>
-                <label className="text-sm font-medium">Karyawan</label>
-                <Select
-                  value={form.karyawanId}
-                  onValueChange={(v) => setForm({ ...form, karyawanId: v })}
-                >
-                  <SelectTrigger><SelectValue placeholder="Pilih Karyawan" /></SelectTrigger>
-                  <SelectContent>
-                    {employees.map((emp) => (
-                      <SelectItem key={emp.id} value={emp.id.toString()}>
-                        {emp.namaLengkap || emp.name} ({emp.nip || "-"})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+      )}
+
+      <BentoGrid>
+        <StatTile
+          span={2}
+          label="Total pelanggaran"
+          value={violationStats.total}
+          note="Bulan ini"
+        />
+        <StatTile
+          span={2}
+          label="Ringan"
+          value={violationStats.ringan}
+          note="Kasus"
+        />
+        <StatTile
+          span={2}
+          label="Sedang"
+          value={violationStats.sedang}
+          note="Kasus"
+        />
+        <StatTile
+          span={2}
+          label="Berat"
+          value={violationStats.berat}
+          valueTone={violationStats.berat > 0 ? "danger" : "default"}
+          note="Kasus"
+        />
+        <StatTile
+          span={2}
+          label="Selesai"
+          value={violationStats.selesai}
+          note="Kasus"
+        />
+        <StatTile
+          span={2}
+          label="Dalam proses"
+          value={violationStats.proses}
+          note="Kasus"
+        />
+
+        <div id="violation-form-tile" className="hrd-c5">
+          <BentoTile
+            span={12}
+            title="Tambah pelanggaran"
+            subtitle="Catat kejadian dan sanksi"
+          >
+            <form onSubmit={handleAdd}>
+              <div className="hrd-form cols1">
+                <div className="hrd-field">
+                  <label>Karyawan</label>
+                  <Select
+                    value={form.karyawanId}
+                    onValueChange={(v) => setForm({ ...form, karyawanId: v })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Pilih karyawan" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {employees.map((emp) => (
+                        <SelectItem key={emp.id} value={emp.id.toString()}>
+                          {emp.namaLengkap || emp.name} ({emp.nip || "-"})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="hrd-field">
+                  <label htmlFor="v-jenis">Jenis pelanggaran</label>
+                  <Input
+                    id="v-jenis"
+                    value={form.jenisPelanggaran}
+                    onChange={(e) =>
+                      setForm({ ...form, jenisPelanggaran: e.target.value })
+                    }
+                    required
+                  />
+                </div>
+
+                <div className="hrd-field">
+                  <label htmlFor="v-tanggal">Tanggal kejadian</label>
+                  <Input
+                    id="v-tanggal"
+                    type="date"
+                    value={form.tanggalKejadian}
+                    onChange={(e) =>
+                      setForm({ ...form, tanggalKejadian: e.target.value })
+                    }
+                    required
+                  />
+                </div>
+
+                <div className="hrd-field">
+                  <label>Jenis sanksi</label>
+                  <Select
+                    value={form.jenisSanksi}
+                    onValueChange={(v) => setForm({ ...form, jenisSanksi: v })}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Pilih sanksi" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Ringan">Ringan</SelectItem>
+                      <SelectItem value="Sedang">Sedang</SelectItem>
+                      <SelectItem value="Berat">Berat</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="hrd-field">
+                  <label htmlFor="v-bukti">Dokumen bukti</label>
+                  <Input
+                    id="v-bukti"
+                    value={form.dokumenBukti}
+                    onChange={(e) =>
+                      setForm({ ...form, dokumenBukti: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="hrd-field">
+                  <label htmlFor="v-catatan">Catatan</label>
+                  <Input
+                    id="v-catatan"
+                    value={form.catatan}
+                    onChange={(e) =>
+                      setForm({ ...form, catatan: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="hrd-field">
+                  <label htmlFor="v-tindak">Tindak lanjut</label>
+                  <Input
+                    id="v-tindak"
+                    value={form.tindakLanjut}
+                    onChange={(e) =>
+                      setForm({ ...form, tindakLanjut: e.target.value })
+                    }
+                  />
+                </div>
               </div>
-              <div>
-                <label>Jenis Pelanggaran</label>
-                <Input
-                  value={form.jenisPelanggaran}
-                  onChange={(e) =>
-                    setForm({ ...form, jenisPelanggaran: e.target.value })
-                  }
-                  required
-                />
-              </div>
-              <div>
-                <label>Tanggal Kejadian</label>
-                <Input
-                  type="date"
-                  value={form.tanggalKejadian}
-                  onChange={(e) =>
-                    setForm({ ...form, tanggalKejadian: e.target.value })
-                  }
-                  required
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Jenis Sanksi</label>
-                <Select
-                  value={form.jenisSanksi}
-                  onValueChange={(v) => setForm({ ...form, jenisSanksi: v })}
-                >
-                  <SelectTrigger><SelectValue placeholder="Pilih Sanksi" /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Ringan">Ringan</SelectItem>
-                    <SelectItem value="Sedang">Sedang</SelectItem>
-                    <SelectItem value="Berat">Berat</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label>Dokumen Bukti</label>
-                <Input
-                  value={form.dokumenBukti}
-                  onChange={(e) =>
-                    setForm({ ...form, dokumenBukti: e.target.value })
-                  }
-                />
-              </div>
-              <div>
-                <label>Catatan</label>
-                <Input
-                  value={form.catatan}
-                  onChange={(e) =>
-                    setForm({ ...form, catatan: e.target.value })
-                  }
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label>Tindak Lanjut</label>
-                <Input
-                  value={form.tindakLanjut}
-                  onChange={(e) =>
-                    setForm({ ...form, tindakLanjut: e.target.value })
-                  }
-                />
-              </div>
-              <div className="md:col-span-2 flex gap-2 justify-end">
-                <Button
+
+              <div className="hrd-form-foot">
+                <button
                   type="button"
-                  variant="secondary"
-                  onClick={() => setShowForm(false)}
+                  className="hrd-btn"
+                  onClick={() => {
+                    setForm({
+                      karyawanId: "",
+                      jenisPelanggaran: "",
+                      tanggalKejadian: "",
+                      jenisSanksi: "",
+                      dokumenBukti: "",
+                      catatan: "",
+                      tindakLanjut: "",
+                    });
+                  }}
                 >
                   Batal
-                </Button>
-                <Button type="submit">Simpan</Button>
+                </button>
+                <button type="submit" className="hrd-btn primary">
+                  Simpan
+                </button>
               </div>
             </form>
-          </CardContent>
-        </Card>
-      )}
-      <div className="grid gap-4 md:grid-cols-6">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total Pelanggaran
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{violationStats.total}</div>
-            <p className="text-xs text-muted-foreground">Bulan ini</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Ringan</CardTitle>
-            <div className="h-2 w-2 rounded-full bg-zinc-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-zinc-700">
-              {violationStats.ringan}
-            </div>
-            <p className="text-xs text-muted-foreground">Kasus</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Sedang</CardTitle>
-            <div className="h-2 w-2 rounded-full bg-zinc-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-zinc-600">
-              {violationStats.sedang}
-            </div>
-            <p className="text-xs text-muted-foreground">Kasus</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Berat</CardTitle>
-            <div className="h-2 w-2 rounded-full bg-zinc-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-600">
-              {violationStats.berat}
-            </div>
-            <p className="text-xs text-muted-foreground">Kasus</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Selesai</CardTitle>
-            <div className="h-2 w-2 rounded-full bg-zinc-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-zinc-700">
-              {violationStats.selesai}
-            </div>
-            <p className="text-xs text-muted-foreground">Kasus</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Dalam Proses</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-zinc-600">
-              {violationStats.proses}
-            </div>
-            <p className="text-xs text-muted-foreground">Kasus</p>
-          </CardContent>
-        </Card>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Daftar Pelanggaran Karyawan</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Karyawan</TableHead>
-                  <TableHead>Tanggal</TableHead>
-                  <TableHead>Jenis Pelanggaran</TableHead>
-                  <TableHead>Catatan</TableHead>
-                  <TableHead>Jenis Sanksi</TableHead>
-                  <TableHead>Dokumen Bukti</TableHead>
-                  <TableHead>Tindak Lanjut</TableHead>
-                  <TableHead className="text-right">Aksi</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {violations.map((violation) => {
-                  const employee =
-                    violation.karyawan ||
-                    employees.find(
-                      (emp) =>
-                        emp.id === violation.karyawan?.id ||
-                        emp.id === violation.karyawan
-                    );
-                  return (
-                    <TableRow key={violation.id}>
-                      <TableCell>
-                        <div className="flex items-center space-x-3">
-                          <Avatar className="h-8 w-8">
-                            <AvatarImage
-                              src={employee?.avatar || "/placeholder.svg"}
-                              alt={employee?.name}
-                            />
-                            <AvatarFallback>
-                              {employee?.name
-                                ?.split(" ")
-                                .map((n: string) => n[0])
-                                .join("")}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <div className="font-medium">{employee?.name}</div>
-                            <div className="text-sm text-muted-foreground">
-                              {employee?.nip}
+          </BentoTile>
+        </div>
+
+        <BentoTile
+          span={7}
+          title="Daftar pelanggaran karyawan"
+          subtitle="Riwayat semua pelanggaran"
+        >
+          <div className="hrd-tbl">
+            <table>
+              <thead>
+                <tr>
+                  <th>Karyawan</th>
+                  <th>Tanggal</th>
+                  <th>Jenis pelanggaran</th>
+                  <th>Catatan</th>
+                  <th>Jenis sanksi</th>
+                  <th>Dokumen bukti</th>
+                  <th>Tindak lanjut</th>
+                  <th className="right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {violations.length === 0 ? (
+                  <tr className="empty-row">
+                    <td colSpan={8}>
+                      Tidak ada data pelanggaran yang ditemukan.
+                    </td>
+                  </tr>
+                ) : (
+                  violations.map((violation) => {
+                    const employee =
+                      violation.karyawan ||
+                      employees.find(
+                        (emp) =>
+                          emp.id === violation.karyawan?.id ||
+                          emp.id === violation.karyawan
+                      );
+                    const initials = (employee?.name || employee?.namaLengkap || "?")
+                      .split(" ")
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((n: string) => n[0])
+                      .join("")
+                      .toUpperCase();
+
+                    return (
+                      <tr key={violation.id}>
+                        <td>
+                          <div className="hrd-who">
+                            <span className="hrd-avatar">
+                              {employee?.avatar ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={employee.avatar}
+                                  alt={employee?.name || employee?.namaLengkap}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                initials
+                              )}
+                            </span>
+                            <div>
+                              <b className="strong block">
+                                {employee?.name || employee?.namaLengkap || "-"}
+                              </b>
+                              <span className="sub mono">
+                                {employee?.nip || employee?.nik || "-"}
+                              </span>
                             </div>
                           </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>{violation.tanggalKejadian}</TableCell>
-                      <TableCell className="font-medium">
-                        {violation.jenisPelanggaran}
-                      </TableCell>
-                      <TableCell className="max-w-[250px] truncate">
-                        {violation.catatan}
-                      </TableCell>
-                      <TableCell>{violation.jenisSanksi}</TableCell>
-                      <TableCell>{violation.dokumenBukti}</TableCell>
-                      <TableCell>{violation.tindakLanjut}</TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 w-8 p-0 text-red-500 hover:text-red-700"
-                          onClick={() => handleDelete(violation.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                        </td>
+                        <td>{violation.tanggalKejadian}</td>
+                        <td className="strong">{violation.jenisPelanggaran}</td>
+                        <td className="max-w-[200px] truncate dim">
+                          {violation.catatan || "-"}
+                        </td>
+                        <td>{violation.jenisSanksi || "-"}</td>
+                        <td className="dim">{violation.dokumenBukti || "-"}</td>
+                        <td>{violation.tindakLanjut || "-"}</td>
+                        <td className="right">
+                          <button
+                            type="button"
+                            className="hrd-btn sm danger"
+                            onClick={() => handleDelete(violation.id)}
+                          >
+                            Hapus
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
-          {violations.length === 0 && !isLoading && (
-            <div className="text-center py-8">
-              <p className="text-muted-foreground">
-                Tidak ada data pelanggaran yang ditemukan
-              </p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        </BentoTile>
+      </BentoGrid>
     </div>
   );
 }

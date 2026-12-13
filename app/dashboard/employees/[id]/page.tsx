@@ -1,27 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState, useRef, useCallback } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Button } from "@/components/ui/form/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/navigation/tabs";
-import { ArrowLeft, Edit } from "lucide-react";
-import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-} from "@/components/ui/display/card";
-import { Badge } from "@/components/ui/display/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/display/table";
 import { attendanceAPI, employeeAPI, leaveAPI } from "@/lib/api";
+import {
+  PageHeader,
+  BentoGrid,
+  ErrorBanner,
+  LoadingSkeleton,
+} from "@/components/ui/hrd";
 import {
   Crop as CropType,
   PixelCrop,
@@ -691,59 +679,45 @@ export default function EmployeeDetailPage() {
   }, [izinSakitFilter, izinSakitHistory]);
 
   if (loading) {
-    return (
-      <div className="flex justify-center items-center h-64">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-zinc-900"></div>
-      </div>
-    );
+    return <LoadingSkeleton variant="detail" />;
   }
 
   if (error || !employee) {
     return (
-      <div className="flex justify-center items-center h-64">
-        <p className="text-red-500">
-          {error || "Data karyawan tidak ditemukan"}
-        </p>
-      </div>
+      <ErrorBanner
+        message={error || "Data karyawan tidak ditemukan"}
+        onRetry={fetchEmployee}
+      />
     );
   }
 
   const showAttendanceTab = attendanceHistory.length > 0;
-  const tabGridClass = showAttendanceTab ? "grid w-full grid-cols-8" : "grid w-full grid-cols-7";
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-4">
-          <Button variant="outline" size="icon" asChild>
-            <a href="/dashboard/employees">
-              <ArrowLeft className="h-4 w-4" />
-            </a>
-          </Button>
-          <div>
-            <h1 className="text-3xl font-bold text-zinc-900">
-              Detail Karyawan
-            </h1>
-            <p className="text-zinc-600">Informasi lengkap karyawan</p>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" asChild>
-            <a href={`/dashboard/employees/${employee.id}/pkb`}>
+    <div>
+      <PageHeader
+        backHref="/dashboard/employees"
+        backLabel="Kembali ke karyawan"
+        title="Detail karyawan"
+        description="Informasi lengkap karyawan"
+        actions={
+          <>
+            <Link
+              href={`/dashboard/employees/${employee.id}/pkb`}
+              className="hrd-btn"
+            >
               Generate PKB
-            </a>
-          </Button>
-          <Button asChild>
-            <a href={`/dashboard/employees/${employee.id}/edit`}>
-              <Edit className="h-4 w-4 mr-2" />
-              Edit Data
-            </a>
-          </Button>
-        </div>
-      </div>
+            </Link>
+            <Link
+              href={`/dashboard/employees/${employee.id}/edit`}
+              className="hrd-btn primary"
+            >
+              Edit data
+            </Link>
+          </>
+        }
+      />
 
-      {/* Crop Modal */}
       {showCrop && (
         <CropModal
           crop={crop}
@@ -758,97 +732,151 @@ export default function EmployeeDetailPage() {
         />
       )}
 
-      {/* Employee Profile Card */}
-      <EmployeeProfileCard
-        employee={employee}
-        avatarSrc={avatarSrc}
-        leaveInfo={leaveInfo}
-        uploadError={uploadError}
-        uploading={uploading}
-        handleUploadFoto={handleUploadFoto}
-      />
+      <BentoGrid className="mb-3.5">
+        <EmployeeProfileCard
+          employee={employee}
+          avatarSrc={avatarSrc}
+          leaveInfo={leaveInfo}
+          uploadError={uploadError}
+          uploading={uploading}
+          handleUploadFoto={handleUploadFoto}
+        />
 
-      {/* Tabs */}
-      <Tabs
-        value={activeTab}
-        onValueChange={setActiveTab}
-        className="space-y-4"
-      >
-        <TabsList className={tabGridClass}>
-          <TabsTrigger key="tab-personal" value="personal">Data Pribadi</TabsTrigger>
-          <TabsTrigger key="tab-salary" value="salary">Riwayat Gaji</TabsTrigger>
-          {showAttendanceTab && <TabsTrigger key="tab-attendance" value="attendance">Riwayat Absensi</TabsTrigger>}
-          <TabsTrigger key="tab-izin-sakit" value="izin-sakit">Izin &amp; Sakit</TabsTrigger>
-          <TabsTrigger key="tab-leave" value="leave">Riwayat Cuti</TabsTrigger>
-          <TabsTrigger key="tab-violations" value="violations">Pelanggaran</TabsTrigger>
-          <TabsTrigger key="tab-files" value="files">
-            Dokumen ({uploadedFiles.length})
-          </TabsTrigger>
-          <TabsTrigger key="tab-loans" value="loans">Piutang &amp; Cicilan</TabsTrigger>
-        </TabsList>
+        <div className="hrd-c12">
+          <div className="hrd-tabs" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-current={activeTab === "personal" ? "true" : undefined}
+              onClick={() => setActiveTab("personal")}
+            >
+              Data pribadi
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-current={activeTab === "salary" ? "true" : undefined}
+              onClick={() => setActiveTab("salary")}
+            >
+              Riwayat gaji
+            </button>
+            {showAttendanceTab && (
+              <button
+                type="button"
+                role="tab"
+                aria-current={activeTab === "attendance" ? "true" : undefined}
+                onClick={() => setActiveTab("attendance")}
+              >
+                Riwayat absensi
+              </button>
+            )}
+            <button
+              type="button"
+              role="tab"
+              aria-current={activeTab === "izin-sakit" ? "true" : undefined}
+              onClick={() => setActiveTab("izin-sakit")}
+            >
+              Izin &amp; sakit
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-current={activeTab === "leave" ? "true" : undefined}
+              onClick={() => setActiveTab("leave")}
+            >
+              Riwayat cuti
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-current={activeTab === "violations" ? "true" : undefined}
+              onClick={() => setActiveTab("violations")}
+            >
+              Pelanggaran
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-current={activeTab === "files" ? "true" : undefined}
+              onClick={() => setActiveTab("files")}
+            >
+              Dokumen ({uploadedFiles.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-current={activeTab === "loans" ? "true" : undefined}
+              onClick={() => setActiveTab("loans")}
+            >
+              Piutang &amp; cicilan
+            </button>
+          </div>
+        </div>
+      </BentoGrid>
 
-        <TabsContent value="personal" className="space-y-4">
-          <PersonalInfoTab employee={employee} leaveInfo={leaveInfo} totalPiutangAktif={totalPiutangAktif} />
-        </TabsContent>
+      {activeTab === "personal" && (
+        <PersonalInfoTab
+          employee={employee}
+          leaveInfo={leaveInfo}
+          totalPiutangAktif={totalPiutangAktif}
+        />
+      )}
 
-        <TabsContent value="loans">
-          <LoansTab loans={loans} onRefresh={fetchEmployee} />
-        </TabsContent>
+      {activeTab === "loans" && (
+        <LoansTab loans={loans} onRefresh={fetchEmployee} />
+      )}
 
-        <TabsContent value="salary">
-          <SalaryTab
-            filteredSalaryHistory={filteredSalaryHistory}
-            salaryRangeStart={salaryRangeStart}
-            salaryRangeEnd={salaryRangeEnd}
-            setSalaryRangeStart={setSalaryRangeStart}
-            setSalaryRangeEnd={setSalaryRangeEnd}
-            exportedSalaryGroups={exportedSalaryGroups}
-            selectedExportedSalaryKey={selectedExportedSalaryKey}
-            setSelectedExportedSalaryKey={setSelectedExportedSalaryKey}
-            selectedSalary={selectedSalary}
-            selectedSalaryRincian={selectedSalaryRincian}
-            salaryLocationFilter={salaryLocationFilter}
-            setSalaryLocationFilter={setSalaryLocationFilter}
-          />
-        </TabsContent>
+      {activeTab === "salary" && (
+        <SalaryTab
+          filteredSalaryHistory={filteredSalaryHistory}
+          salaryRangeStart={salaryRangeStart}
+          salaryRangeEnd={salaryRangeEnd}
+          setSalaryRangeStart={setSalaryRangeStart}
+          setSalaryRangeEnd={setSalaryRangeEnd}
+          exportedSalaryGroups={exportedSalaryGroups}
+          selectedExportedSalaryKey={selectedExportedSalaryKey}
+          setSelectedExportedSalaryKey={setSelectedExportedSalaryKey}
+          selectedSalary={selectedSalary}
+          selectedSalaryRincian={selectedSalaryRincian}
+          salaryLocationFilter={salaryLocationFilter}
+          setSalaryLocationFilter={setSalaryLocationFilter}
+        />
+      )}
 
-        {showAttendanceTab && <TabsContent value="attendance">
-          <AttendanceTab
-            attendanceHistory={attendanceHistory}
-            lokasiDefault={employee?.lokasiDefault || employee?._rawKaryawan?.lokasiDefault}
-          />
-        </TabsContent>}
+      {showAttendanceTab && activeTab === "attendance" && (
+        <AttendanceTab
+          attendanceHistory={attendanceHistory}
+          lokasiDefault={employee?.lokasiDefault || employee?._rawKaryawan?.lokasiDefault}
+        />
+      )}
 
-        <TabsContent value="izin-sakit">
-          <IzinSakitTab
-            izinSakitHistory={izinSakitHistory}
-            filteredIzinSakitHistory={filteredIzinSakitHistory}
-            izinSakitFilter={izinSakitFilter}
-            setIzinSakitFilter={setIzinSakitFilter}
-          />
-        </TabsContent>
+      {activeTab === "izin-sakit" && (
+        <IzinSakitTab
+          izinSakitHistory={izinSakitHistory}
+          filteredIzinSakitHistory={filteredIzinSakitHistory}
+          izinSakitFilter={izinSakitFilter}
+          setIzinSakitFilter={setIzinSakitFilter}
+        />
+      )}
 
-        <TabsContent value="leave">
-          <LeaveTab leaveHistory={leaveHistory} leaveInfo={leaveInfo} />
-        </TabsContent>
+      {activeTab === "leave" && (
+        <LeaveTab leaveHistory={leaveHistory} leaveInfo={leaveInfo} />
+      )}
 
-        <TabsContent value="violations">
-          <ViolationsTab violationHistory={violationHistory} />
-        </TabsContent>
+      {activeTab === "violations" && (
+        <ViolationsTab violationHistory={violationHistory} />
+      )}
 
-        {/* Tab Dokumen / File Upload */}
-        <TabsContent value="files">
-          <FilesTab
-            filesLoading={filesLoading}
-            uploadedFiles={uploadedFiles}
-            employee={employee}
-            setPreviewFile={setPreviewFile}
-            setPreviewUrl={setPreviewUrl}
-          />
-        </TabsContent>
-      </Tabs>
+      {activeTab === "files" && (
+        <FilesTab
+          filesLoading={filesLoading}
+          uploadedFiles={uploadedFiles}
+          employee={employee}
+          setPreviewFile={setPreviewFile}
+          setPreviewUrl={setPreviewUrl}
+        />
+      )}
 
-      {/* File Preview Modal */}
       <FilePreviewModal
         previewFile={previewFile}
         previewUrl={previewUrl}

@@ -1,41 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { CompanySwitcher } from "@/components/layout/company-switcher";
 import type { CompanyFilter } from "@/lib/api/core";
-import { Button } from "@/components/ui/form/button";
 import { Input } from "@/components/ui/form/input";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/display/table";
-import { Badge } from "@/components/ui/display/badge";
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/display/avatar";
-import {
-  Search,
-  Plus,
-  XCircle,
-  Trash2,
-  Edit,
-  Download,
-  Filter,
-  X,
-} from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -44,8 +13,16 @@ import {
   SelectValue,
 } from "@/components/ui/form/select";
 import { attendanceAPI, employeeAPI } from "@/lib/api";
-import type { Employee } from "@/lib/types";
-import { Alert, AlertDescription } from "@/components/ui/feedback/alert";
+import {
+  PageHeader,
+  BentoGrid,
+  BentoTile,
+  StatTile,
+  StatusText,
+  Tag,
+  ErrorBanner,
+  LoadingSkeleton,
+} from "@/components/ui/hrd";
 
 const normalizeStatus = (status?: string) => {
   const value = String(status || "").trim().toUpperCase().replace(/\s+/g, "_");
@@ -276,11 +253,11 @@ export default function AttendancePage() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "Hadir":
-        return <Badge className="bg-zinc-100 text-zinc-900">Hadir</Badge>;
+        return <StatusText tone="ok">Hadir</StatusText>;
       case "Alpha":
-        return <Badge variant="destructive">Alpha</Badge>;
+        return <StatusText tone="danger">Alpha</StatusText>;
       default:
-        return <Badge variant="outline">{status}</Badge>;
+        return <Tag>{status}</Tag>;
     }
   };
 
@@ -621,425 +598,408 @@ export default function AttendancePage() {
   };
 
   if (isLoading) {
-    return (
-      <div className="flex flex-1 flex-col gap-4 p-4">
-        <div className="flex justify-center items-center h-64">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-zinc-900"></div>
-        </div>
-      </div>
-    );
+    return <LoadingSkeleton variant="table" />;
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-center">
-        <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
-            📋 Manajemen Absensi
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Pantau kehadiran dan absensi karyawan harian
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
-          <CompanySwitcher value={company} onChange={setCompany} />
-          <Button variant="outline" onClick={handleExportDailyReportPDF} className="flex-1 sm:flex-initial text-xs sm:text-sm">
-            <Download className="w-4 h-4 mr-2 shrink-0" />
-            Export PDF
-          </Button>
-          <Button variant="destructive" onClick={handleDeleteToday} className="flex-1 sm:flex-initial text-xs sm:text-sm">
-            <Trash2 className="w-4 h-4 mr-2 shrink-0" />
-            Hapus Absensi Hari Ini
-          </Button>
-          <Button asChild className="flex-1 sm:flex-initial text-xs sm:text-sm">
-            <a href="/dashboard/attendance/new">
-              <Plus className="w-4 h-4 mr-2 shrink-0" />
+    <div>
+      <PageHeader
+        title="Manajemen Absensi"
+        description="Pantau kehadiran dan absensi karyawan harian"
+        actions={
+          <>
+            <CompanySwitcher value={company} onChange={setCompany} />
+            <button
+              type="button"
+              className="hrd-btn"
+              onClick={handleExportDailyReportPDF}
+            >
+              Export PDF
+            </button>
+            <button
+              type="button"
+              className="hrd-btn danger"
+              onClick={handleDeleteToday}
+            >
+              Hapus absensi hari ini
+            </button>
+            <Link href="/dashboard/attendance/new" className="hrd-btn primary">
               Tambah
-            </a>
-          </Button>
-        </div>
-      </div>
+            </Link>
+          </>
+        }
+      />
 
       {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
+        <div className="mb-3.5">
+          <ErrorBanner message={error} onRetry={fetchData} />
+        </div>
       )}
 
-      {/* Statistics Cards */}
-      <Card>
-        <CardContent className="pt-4 pb-4">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div>
-              <p className="text-sm font-semibold">Scope Statistik</p>
-              <p className="text-xs text-muted-foreground">
-                {statsTab === "today"
-                  ? "Menampilkan statistik absensi hari ini"
-                  : "Menampilkan statistik absensi dalam rentang tanggal terpilih"}
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant={statsTab === "today" ? "default" : "outline"}
+      <BentoGrid>
+        <BentoTile
+          span={12}
+          title="Scope statistik"
+          subtitle={
+            statsTab === "today"
+              ? "Menampilkan statistik absensi hari ini"
+              : "Menampilkan statistik absensi dalam rentang tanggal terpilih"
+          }
+          topRight={
+            <div className="hrd-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-current={statsTab === "today" ? "true" : undefined}
                 onClick={() => setStatsTab("today")}
               >
-                Hari Ini
-              </Button>
-              <Button
-                size="sm"
-                variant={statsTab === "all" ? "default" : "outline"}
+                Hari ini
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-current={statsTab === "all" ? "true" : undefined}
                 onClick={() => setStatsTab("all")}
               >
-                Rentang Terpilih
-              </Button>
+                Rentang terpilih
+              </button>
             </div>
-          </div>
-        </CardContent>
-      </Card>
+          }
+        >
+          <span className="sr-only">Pilih cakupan statistik absensi</span>
+        </BentoTile>
 
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-6">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Absensi</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{attendanceStats.total}</div>
-            <p className="text-xs text-muted-foreground">Data</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">✅ Hadir</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-zinc-700">
-              {attendanceStats.hadir}
-            </div>
-            <p className="text-xs text-muted-foreground">Karyawan</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">🌓 Setengah Hari</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-zinc-600">
-              {attendanceStats.setengahHari}
-            </div>
-            <p className="text-xs text-muted-foreground">Karyawan</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">🕒 Lembur</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-zinc-600">
-              {attendanceStats.lembur}
-            </div>
-            <p className="text-xs text-muted-foreground">Karyawan</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">📝 Izin</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-zinc-600">
-              {attendanceStats.izin}
-            </div>
-            <p className="text-xs text-muted-foreground">Karyawan</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">❌ Tidak Hadir</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-zinc-700">
-              {attendanceStats.tidakHadir}
-            </div>
-            <p className="text-xs text-muted-foreground">Karyawan</p>
-          </CardContent>
-        </Card>
-      </div>
+        <StatTile
+          span={2}
+          label="Total absensi"
+          value={attendanceStats.total}
+          note="Data"
+        />
+        <StatTile
+          span={2}
+          label="Hadir"
+          value={attendanceStats.hadir}
+          valueTone="ok"
+          note="Karyawan"
+        />
+        <StatTile
+          span={2}
+          label="Setengah hari"
+          value={attendanceStats.setengahHari}
+          note="Karyawan"
+        />
+        <StatTile
+          span={2}
+          label="Lembur"
+          value={attendanceStats.lembur}
+          note="Karyawan"
+        />
+        <StatTile
+          span={2}
+          label="Izin"
+          value={attendanceStats.izin}
+          note="Karyawan"
+        />
+        <StatTile
+          span={2}
+          label="Tidak hadir"
+          value={attendanceStats.tidakHadir}
+          valueTone={attendanceStats.tidakHadir > 0 ? "danger" : "default"}
+          note="Karyawan"
+        />
 
-      {/* Main Content */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Rekap Absensi Karyawan</CardTitle>
-          <CardDescription>
-            Data kehadiran dan absensi harian karyawan
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="bg-zinc-50 border border-zinc-200 rounded-lg p-4 mb-6">
-            <div className="flex items-center gap-2 mb-2">
-              <Filter className="w-4 h-4 text-zinc-700" />
-              <h3 className="font-semibold text-zinc-900">
-                Filter & Pencarian Data
-              </h3>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-zinc-400" />
-                <Input
-                  placeholder="Cari nama atau NIK..."
+        <BentoTile
+          span={12}
+          title="Rekap absensi karyawan"
+          subtitle="Data kehadiran dan absensi harian karyawan"
+        >
+          <div className="hrd-filter-box mb-3.5">
+            <b>Filter dan pencarian data</b>
+            <div className="hrd-bar">
+              <div className="grow">
+                <input
+                  type="text"
+                  className="hrd-input"
+                  placeholder="Cari nama atau NIK"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10"
                 />
               </div>
-              <div className="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-2">
-                <Input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="w-full text-sm"
-                  title="Tanggal Mulai"
-                />
-                <span className="text-zinc-500 text-xs text-center">s/d</span>
-                <Input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="w-full text-sm"
-                  title="Tanggal Selesai"
-                />
-              </div>
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Semua Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Semua Status</SelectItem>
-                  <SelectItem value="HADIR">✅ Hadir</SelectItem>
-                  <SelectItem value="SETENGAH_HARI">🌓 Setengah Hari</SelectItem>
-                  <SelectItem value="IZIN">📝 Izin</SelectItem>
-                  <SelectItem value="SAKIT">🤒 Sakit</SelectItem>
-                  <SelectItem value="ALPA">❌ Alpa</SelectItem>
-                  <SelectItem value="LIBUR">🌴 Libur/Off</SelectItem>
-                  <SelectItem value="LEMBUR">🕒 Lembur</SelectItem>
-                </SelectContent>
-              </Select>
-              <Select
-                value={departmentFilter}
-                onValueChange={setDepartmentFilter}
+              <input
+                type="date"
+                className="hrd-input w-auto"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                title="Tanggal mulai"
+              />
+              <span className="dim">s/d</span>
+              <input
+                type="date"
+                className="hrd-input w-auto"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                title="Tanggal selesai"
+              />
+              <select
+                aria-label="Filter status"
+                className="hrd-select w-auto min-w-[160px]"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="Semua Departemen" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Semua Departemen</SelectItem>
-                  {departments.map((dept) => (
-                    <SelectItem key={dept} value={dept}>
-                      🏢 {dept}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <option value="all">Semua status</option>
+                <option value="HADIR">Hadir</option>
+                <option value="SETENGAH_HARI">Setengah hari</option>
+                <option value="IZIN">Izin</option>
+                <option value="SAKIT">Sakit</option>
+                <option value="ALPA">Alpa</option>
+                <option value="LIBUR">Libur/off</option>
+                <option value="LEMBUR">Lembur</option>
+              </select>
+              <select
+                aria-label="Filter departemen"
+                className="hrd-select w-auto min-w-[170px]"
+                value={departmentFilter}
+                onChange={(e) => setDepartmentFilter(e.target.value)}
+              >
+                <option value="all">Semua departemen</option>
+                {departments.map((dept) => (
+                  <option key={dept} value={dept}>
+                    {dept}
+                  </option>
+                ))}
+              </select>
             </div>
             {(searchTerm ||
               startDate ||
               endDate ||
               statusFilter !== "all" ||
               departmentFilter !== "all") && (
-              <div className="mt-3 text-sm text-zinc-800">
-                📊 Menampilkan {filteredData.length} Karyawan
-                {searchTerm && ` • Pencarian: "${searchTerm}"`}
-                {startDate && endDate &&
-                  ` • Periode: ${new Date(startDate).toLocaleDateString("id-ID", { day: "2-digit", month: "short" })} s/d ${new Date(endDate).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })}`}
-                {statusFilter !== "all" && ` • Status: ${statusFilter}`}
-                {departmentFilter !== "all" && ` • Departemen: ${departmentFilter}`}
-              </div>
+              <span className="dim text-[14px]">
+                Menampilkan {filteredData.length} karyawan
+                {searchTerm && ` · Pencarian: "${searchTerm}"`}
+                {startDate &&
+                  endDate &&
+                  ` · Periode ${new Date(startDate).toLocaleDateString("id-ID", {
+                    day: "2-digit",
+                    month: "short",
+                  })} s/d ${new Date(endDate).toLocaleDateString("id-ID", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  })}`}
+                {statusFilter !== "all" && ` · Status: ${statusFilter}`}
+                {departmentFilter !== "all" &&
+                  ` · Departemen: ${departmentFilter}`}
+              </span>
             )}
           </div>
 
-          <div className="rounded-md border overflow-x-auto w-full">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[250px]">👤 Karyawan</TableHead>
-                  <TableHead>🏢 Departemen</TableHead>
-                  <TableHead>📊 Rincian Kehadiran</TableHead>
-                  <TableHead>🕒 Lembur</TableHead>
-                  <TableHead className="w-[200px]">📝 Catatan Periode</TableHead>
-                  <TableHead className="text-center">⚙️ Aksi</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredData.map((item) => {
-                  const { employee, totalHadir, totalSetengahHari, totalIzin, totalSakit, totalAlpa, totalLibur, totalLembur, totalHariEfektif } = item;
-                  return (
-                    <TableRow key={employee.id}>
-                      <TableCell>
-                        <div className="flex items-center space-x-3">
-                          <Avatar className="h-8 w-8">
-                            <AvatarImage
-                              src={employee?.avatar || "/placeholder.svg"}
-                              alt={employee?.namaLengkap}
-                            />
-                            <AvatarFallback>
-                              {employee?.namaLengkap
-                                ?.split(" ")
-                                .map((n: string) => n[0])
-                                .join("")}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div>
-                            <div className="font-medium">{employee?.namaLengkap}</div>
-                            <div className="text-sm text-muted-foreground">{employee?.nik}</div>
+          <div className="hrd-tbl">
+            <table>
+              <thead>
+                <tr>
+                  <th>Karyawan</th>
+                  <th>Departemen</th>
+                  <th>Rincian kehadiran</th>
+                  <th>Lembur</th>
+                  <th>Catatan periode</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredData.length === 0 ? (
+                  <tr className="empty-row">
+                    <td colSpan={6}>
+                      {searchTerm ||
+                      startDate ||
+                      endDate ||
+                      statusFilter !== "all" ||
+                      departmentFilter !== "all"
+                        ? "Tidak ada data absensi ditemukan. Coba ubah filter pencarian."
+                        : "Belum ada data absensi."}
+                    </td>
+                  </tr>
+                ) : (
+                  filteredData.map((item) => {
+                    const {
+                      employee,
+                      totalHadir,
+                      totalSetengahHari,
+                      totalIzin,
+                      totalSakit,
+                      totalAlpa,
+                      totalLibur,
+                      totalLembur,
+                    } = item;
+                    const initials = (employee?.namaLengkap || "?")
+                      .split(" ")
+                      .filter(Boolean)
+                      .slice(0, 2)
+                      .map((n: string) => n[0])
+                      .join("")
+                      .toUpperCase();
+
+                    const notesList = item.records
+                      .filter(
+                        (rec: any) =>
+                          rec.notes && rec.notes !== "-" && rec.notes !== ""
+                      )
+                      .map((rec: any) => {
+                        const dateObj = new Date(rec.tanggal);
+                        const dateStr = dateObj.toLocaleDateString("id-ID", {
+                          day: "2-digit",
+                          month: "short",
+                        });
+                        return `${dateStr}: ${rec.notes}`;
+                      });
+
+                    return (
+                      <tr key={employee.id}>
+                        <td>
+                          <div className="hrd-who">
+                            <span className="hrd-avatar">
+                              {employee?.avatar ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={employee.avatar}
+                                  alt={employee?.namaLengkap}
+                                  className="h-full w-full object-cover"
+                                />
+                              ) : (
+                                initials
+                              )}
+                            </span>
+                            <div>
+                              <b className="cap strong block">
+                                {(employee?.namaLengkap || "-").toLowerCase()}
+                              </b>
+                              <span className="sub mono">{employee?.nik}</span>
+                            </div>
                           </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <span className="text-sm text-zinc-600">🏢 {employee?.departemen || "-"}</span>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          {totalHadir > 0 && (
-                            <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200">Hadir: {totalHadir}</Badge>
+                        </td>
+                        <td>{employee?.departemen || "-"}</td>
+                        <td>
+                          {totalHadir === 0 &&
+                          totalSetengahHari === 0 &&
+                          totalIzin === 0 &&
+                          totalSakit === 0 &&
+                          totalAlpa === 0 &&
+                          totalLibur === 0 ? (
+                            <span className="dim">
+                              <i>Belum ada absensi</i>
+                            </span>
+                          ) : (
+                            <div className="flex flex-wrap gap-2">
+                              {totalHadir > 0 && (
+                                <StatusText tone="ok">
+                                  Hadir: {totalHadir}
+                                </StatusText>
+                              )}
+                              {totalSetengahHari > 0 && (
+                                <StatusText tone="warn">
+                                  Setengah: {totalSetengahHari}
+                                </StatusText>
+                              )}
+                              {totalIzin > 0 && (
+                                <Tag>Izin: {totalIzin}</Tag>
+                              )}
+                              {totalSakit > 0 && (
+                                <StatusText tone="warn">
+                                  Sakit: {totalSakit}
+                                </StatusText>
+                              )}
+                              {totalAlpa > 0 && (
+                                <StatusText tone="danger">
+                                  Alpa: {totalAlpa}
+                                </StatusText>
+                              )}
+                              {totalLibur > 0 && (
+                                <Tag>Libur: {totalLibur}</Tag>
+                              )}
+                            </div>
                           )}
-                          {totalSetengahHari > 0 && (
-                            <Badge className="bg-amber-50 text-amber-700 border-amber-200">Setengah: {totalSetengahHari}</Badge>
+                        </td>
+                        <td>
+                          {totalLembur > 0 ? (
+                            <Tag>{totalLembur} kali</Tag>
+                          ) : (
+                            <span className="dim">-</span>
                           )}
-                          {totalIzin > 0 && (
-                            <Badge className="bg-blue-50 text-blue-700 border-blue-200">Izin: {totalIzin}</Badge>
-                          )}
-                          {totalSakit > 0 && (
-                            <Badge className="bg-orange-50 text-orange-700 border-orange-200 font-medium">Sakit: {totalSakit}</Badge>
-                          )}
-                          {totalAlpa > 0 && (
-                            <Badge className="bg-red-50 text-red-700 border-red-200">Alpa: {totalAlpa}</Badge>
-                          )}
-                          {totalLibur > 0 && (
-                            <Badge className="bg-zinc-100 text-zinc-700 border-zinc-300 font-medium">Libur: {totalLibur}</Badge>
-                          )}
-                          {totalHadir === 0 && totalSetengahHari === 0 && totalIzin === 0 && totalSakit === 0 && totalAlpa === 0 && totalLibur === 0 && (
-                            <span className="text-sm text-zinc-400 italic">Belum ada absensi</span>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {totalLembur > 0 ? (
-                          <Badge className="bg-indigo-50 text-indigo-700 border-indigo-200">{totalLembur} Kali</Badge>
-                        ) : (
-                          <span className="text-sm text-zinc-400">-</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="max-w-[200px]">
-                        {(() => {
-                          const notesList = item.records
-                            .filter((rec: any) => rec.notes && rec.notes !== "-" && rec.notes !== "")
-                            .map((rec: any) => {
-                              const dateObj = new Date(rec.tanggal);
-                              const dateStr = dateObj.toLocaleDateString("id-ID", { day: "2-digit", month: "short" });
-                              return `${dateStr}: ${rec.notes}`;
-                            });
-                          if (notesList.length === 0) return <span className="text-zinc-400 text-xs">-</span>;
-                          return (
-                            <div className="text-xs text-zinc-700 max-h-[60px] overflow-y-auto space-y-0.5 leading-tight">
+                        </td>
+                        <td className="max-w-[220px]">
+                          {notesList.length === 0 ? (
+                            <span className="dim">-</span>
+                          ) : (
+                            <div className="grid gap-1 max-h-[68px] overflow-y-auto text-[14px]">
                               {notesList.map((note: string, idx: number) => (
-                                <div key={idx} className="border-b last:border-0 pb-0.5 mb-0.5 text-ellipsis overflow-hidden whitespace-nowrap" title={note}>
-                                  📌 {note}
+                                <div key={idx} className="truncate" title={note}>
+                                  {note}
                                 </div>
                               ))}
                             </div>
-                          );
-                        })()}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center justify-center gap-2">
+                          )}
+                        </td>
+                        <td>
                           <button
+                            type="button"
+                            className="hrd-btn sm"
                             onClick={() => handleEdit(item)}
-                            className="text-zinc-700 hover:text-zinc-900 p-2 rounded-md hover:bg-zinc-100 transition-colors flex items-center gap-1 border border-zinc-200"
-                            title="Edit absensi periodik"
                           >
-                            <Edit className="w-4 h-4" />
-                            <span>Edit</span>
+                            Edit
                           </button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
+        </BentoTile>
+      </BentoGrid>
 
-          {filteredData.length === 0 && !isLoading && (
-            <div className="text-center py-12">
-              <div className="text-zinc-400 text-6xl mb-4">📭</div>
-              <p className="text-lg font-semibold text-zinc-600 mb-2">
-                Tidak ada data absensi ditemukan
-              </p>
-              <p className="text-sm text-zinc-500 mb-4">
-                {searchTerm ||
-                startDate ||
-                endDate ||
-                statusFilter !== "all" ||
-                departmentFilter !== "all"
-                  ? "Coba ubah filter pencarian atau tambah data absensi baru"
-                  : "Belum ada data absensi. Mulai dengan menambah data absensi"}
-              </p>
-              <Button asChild>
-                <a href="/dashboard/attendance/new">
-                  <Plus className="w-4 h-4 mr-2" />
-                  Tambah Absensi Baru
-                </a>
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Edit Modal */}
       {showEditModal && editingItem && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-5 w-full max-w-md mx-4 shadow-xl border">
-            <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
-              <span>✏️</span> Edit Absensi Karyawan
-            </h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <section className="hrd-tile w-[min(520px,100%)]">
+            <div className="hrd-tile-top">
+              <h2>Edit absensi karyawan</h2>
+            </div>
 
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-zinc-500 mb-1">
-                  Karyawan:
-                </label>
-                <div className="bg-zinc-50 border p-3 rounded-lg">
-                  <div className="font-semibold text-zinc-900">{editingItem.employee?.namaLengkap}</div>
-                  <div className="text-xs text-zinc-500">NIK: {editingItem.employee?.nik} • Departemen: {editingItem.employee?.departemen}</div>
-                </div>
+            <div className="grid gap-3.5">
+              <div className="hrd-filter-box">
+                <b>{editingItem.employee?.namaLengkap}</b>
+                <span className="dim text-[14px]">
+                  NIK: {editingItem.employee?.nik} · Departemen:{" "}
+                  {editingItem.employee?.departemen}
+                </span>
               </div>
 
-              <div>
-                <label className="block text-sm font-medium text-zinc-700 mb-1">
-                  Pilih Tanggal Absensi:
-                </label>
+              <div className="hrd-field">
+                <label htmlFor="edit-att-date">Pilih tanggal absensi</label>
                 <Select
                   value={editingItem.selectedDate}
                   onValueChange={handleDateChangeInModal}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger id="edit-att-date">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {editingItem.datesInRange.map((dateStr: string) => {
                       const hasRecord = editingItem.allEmployeeRecords.some(
-                        (rec: any) => new Date(rec.tanggal).toLocaleDateString("en-CA") === dateStr
+                        (rec: any) =>
+                          new Date(rec.tanggal).toLocaleDateString("en-CA") ===
+                          dateStr
                       );
                       const dateObj = new Date(dateStr);
                       const formattedDate = dateObj.toLocaleDateString("id-ID", {
                         weekday: "long",
                         day: "2-digit",
                         month: "short",
-                        year: "numeric"
+                        year: "numeric",
                       });
                       return (
                         <SelectItem key={dateStr} value={dateStr}>
-                          {formattedDate} {hasRecord ? "📝" : "⚪ (Belum Absen)"}
+                          {formattedDate} {hasRecord ? "(Tercatat)" : "(Belum absen)"}
                         </SelectItem>
                       );
                     })}
@@ -1047,93 +1007,92 @@ export default function AttendancePage() {
                 </Select>
               </div>
 
-              <div className="border-t pt-4 space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-zinc-700 mb-1">
-                    Status Kehadiran:
-                  </label>
-                  <Select
-                    value={editingItem.status}
-                    onValueChange={(value) => setEditingItem({ ...editingItem, status: value })}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="BELUM_ABSEN">⚪ Belum Absen / Hapus Data Hari Ini</SelectItem>
-                      <SelectItem value="HADIR">✅ Hadir</SelectItem>
-                      <SelectItem value="SETENGAH_HARI">🌓 Setengah Hari</SelectItem>
-                      <SelectItem value="IZIN">📝 Izin</SelectItem>
-                      <SelectItem value="SAKIT">🤒 Sakit</SelectItem>
-                      <SelectItem value="ALPA">❌ Alpa</SelectItem>
-                      <SelectItem value="LIBUR">🌴 Libur/Off</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                {editingItem.status !== "BELUM_ABSEN" && (
-                  <>
-                    <div>
-                      <label className="block text-sm font-medium text-zinc-700 mb-1">
-                        Lokasi:
-                      </label>
-                      <Select
-                        value={editingItem.lokasi}
-                        onValueChange={(value) => setEditingItem({ ...editingItem, lokasi: value })}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Pilih lokasi" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="PJP">🏢 PJP</SelectItem>
-                          <SelectItem value="SP">🏢 SP</SelectItem>
-                          <SelectItem value="PRIMA">🏢 PRIMA</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-
-                    <div>
-                      <label className="block text-sm font-medium text-zinc-700 mb-1">
-                        Keterangan:
-                      </label>
-                      <Input
-                        value={editingItem.notes || ""}
-                        onChange={(e) =>
-                          setEditingItem({ ...editingItem, notes: e.target.value })
-                        }
-                        placeholder="Tambahkan keterangan..."
-                      />
-                    </div>
-
-                    <div className="flex items-center gap-2 py-1">
-                      <input
-                        type="checkbox"
-                        checked={Boolean(editingItem.isLembur)}
-                        onChange={(e) =>
-                          setEditingItem({
-                            ...editingItem,
-                            isLembur: e.target.checked,
-                          })
-                        }
-                        id="edit-lembur"
-                        className="w-4 h-4 rounded text-zinc-900 border-zinc-300 focus:ring-zinc-900"
-                      />
-                      <label htmlFor="edit-lembur" className="text-sm font-medium text-zinc-700 cursor-pointer select-none">
-                        Lembur (+1 hari efektif)
-                      </label>
-                    </div>
-                  </>
-                )}
+              <div className="hrd-field">
+                <label htmlFor="edit-att-status">Status kehadiran</label>
+                <Select
+                  value={editingItem.status}
+                  onValueChange={(value) =>
+                    setEditingItem({ ...editingItem, status: value })
+                  }
+                >
+                  <SelectTrigger id="edit-att-status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="BELUM_ABSEN">
+                      Belum absen / Hapus data hari ini
+                    </SelectItem>
+                    <SelectItem value="HADIR">Hadir</SelectItem>
+                    <SelectItem value="SETENGAH_HARI">Setengah hari</SelectItem>
+                    <SelectItem value="IZIN">Izin</SelectItem>
+                    <SelectItem value="SAKIT">Sakit</SelectItem>
+                    <SelectItem value="ALPA">Alpa</SelectItem>
+                    <SelectItem value="LIBUR">Libur/Off</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
+
+              {editingItem.status !== "BELUM_ABSEN" && (
+                <>
+                  <div className="hrd-field">
+                    <label htmlFor="edit-att-loc">Lokasi</label>
+                    <Select
+                      value={editingItem.lokasi}
+                      onValueChange={(value) =>
+                        setEditingItem({ ...editingItem, lokasi: value })
+                      }
+                    >
+                      <SelectTrigger id="edit-att-loc">
+                        <SelectValue placeholder="Pilih lokasi" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="PJP">PJP</SelectItem>
+                        <SelectItem value="SP">SP</SelectItem>
+                        <SelectItem value="PRIMA">PRIMA</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div className="hrd-field">
+                    <label htmlFor="edit-att-notes">Keterangan</label>
+                    <Input
+                      id="edit-att-notes"
+                      value={editingItem.notes || ""}
+                      onChange={(e) =>
+                        setEditingItem({ ...editingItem, notes: e.target.value })
+                      }
+                      placeholder="Tambahkan keterangan..."
+                    />
+                  </div>
+
+                  <label className="hrd-check" htmlFor="edit-lembur">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(editingItem.isLembur)}
+                      onChange={(e) =>
+                        setEditingItem({
+                          ...editingItem,
+                          isLembur: e.target.checked,
+                        })
+                      }
+                      id="edit-lembur"
+                    />
+                    <span>Lembur (+1 hari efektif)</span>
+                  </label>
+                </>
+              )}
             </div>
 
             {modalError && (
-              <p className="mt-4 text-sm text-red-600">{modalError}</p>
+              <p className="mt-3 text-[14px] text-[var(--danger)]" role="alert">
+                {modalError}
+              </p>
             )}
 
-            <div className="flex gap-2 justify-end mt-6 border-t pt-4">
-              <Button
-                variant="outline"
+            <div className="hrd-form-foot">
+              <button
+                type="button"
+                className="hrd-btn"
                 onClick={() => {
                   setModalError("");
                   setShowEditModal(false);
@@ -1141,51 +1100,55 @@ export default function AttendancePage() {
                 }}
               >
                 Batal
-              </Button>
-              <Button onClick={handleSaveEdit}>Simpan</Button>
+              </button>
+              <button
+                type="button"
+                className="hrd-btn primary"
+                onClick={handleSaveEdit}
+              >
+                Simpan
+              </button>
             </div>
-          </div>
+          </section>
         </div>
       )}
 
-      {/* PDF Preview Modal */}
       {pdfPreviewUrl && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="flex h-[90vh] w-full max-w-6xl flex-col rounded-lg bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b px-4 py-3">
+          <section className="hrd-tile flex h-[90vh] w-[min(1080px,100%)] flex-col">
+            <div className="hrd-tile-top">
               <div>
-                <h2 className="text-base font-semibold">Preview Laporan PDF</h2>
-                <p className="text-xs text-muted-foreground">
-                  Cek data dulu sebelum download file.
-                </p>
+                <h2>Preview laporan PDF</h2>
+                <span className="dim text-[14px]">
+                  Cek data terlebih dahulu sebelum download file.
+                </span>
               </div>
-              <button
-                onClick={closePdfPreview}
-                className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label="Tutup preview PDF"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="hrd-actions">
+                <button
+                  type="button"
+                  className="hrd-btn"
+                  onClick={closePdfPreview}
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  className="hrd-btn primary"
+                  onClick={handleDownloadPreviewedPdf}
+                >
+                  Download PDF
+                </button>
+              </div>
             </div>
 
-            <div className="min-h-0 flex-1 p-3">
+            <div className="min-h-0 flex-1 overflow-hidden rounded-lg border border-[var(--line)] bg-white">
               <iframe
                 src={pdfPreviewUrl}
                 title="Preview laporan absensi"
-                className="h-full w-full rounded-md border"
+                className="h-full w-full border-0"
               />
             </div>
-
-            <div className="flex items-center justify-end gap-2 border-t px-4 py-3">
-              <Button variant="outline" onClick={closePdfPreview}>
-                Tutup
-              </Button>
-              <Button onClick={handleDownloadPreviewedPdf}>
-                <Download className="mr-2 h-4 w-4" />
-                Download PDF
-              </Button>
-            </div>
-          </div>
+          </section>
         </div>
       )}
     </div>

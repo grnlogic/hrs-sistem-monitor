@@ -10,7 +10,6 @@ import {
   DialogFooter,
 } from "@/components/ui/overlay/dialog";
 import { Button } from "@/components/ui/form/button";
-import { AlertTriangle } from "lucide-react";
 import { piutangAPI } from "@/lib/api";
 import type { PiutangItem } from "./edit-piutang-dialog";
 
@@ -56,10 +55,10 @@ export function DeletePiutangDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md rounded-2xl">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-rose-600 font-bold">
-            <AlertTriangle className="w-5 h-5 shrink-0" /> Konfirmasi Hapus Piutang
+          <DialogTitle className="text-[var(--danger)]">
+            Konfirmasi Hapus Piutang
           </DialogTitle>
           <DialogDescription>
             Apakah Anda yakin ingin menghapus data piutang ini secara permanen?
@@ -67,38 +66,39 @@ export function DeletePiutangDialog({
         </DialogHeader>
 
         {errorMsg && (
-          <div className="p-3 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-xl">
+          <div className="border-l-2 border-l-[var(--danger)] bg-[var(--sunken)] p-3 text-[14px] text-[var(--danger)]">
             {errorMsg}
           </div>
         )}
 
         {piutang && cicilanCount > 0 && (
-          <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50 text-amber-900 text-xs space-y-1">
-            <p className="font-bold flex items-center gap-1.5 text-amber-800">
-              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />
+          <div className="border-l-2 border-l-[var(--warn)] bg-[var(--sunken)] p-3.5 text-[14px] space-y-1">
+            <p className="font-bold text-[var(--warn)]">
               Peringatan Riwayat Cicilan
             </p>
-            <p>
-              Piutang ini sudah memiliki <span className="font-bold">{cicilanCount}</span> riwayat cicilan. Riwayat tersebut akan ikut terhapus secara permanen dari database.
+            <p className="text-[var(--ink)]">
+              Piutang ini sudah memiliki{" "}
+              <strong className="font-bold">{cicilanCount}</strong> riwayat
+              cicilan. Riwayat tersebut akan ikut terhapus secara permanen dari
+              database.
             </p>
           </div>
         )}
 
-        <DialogFooter className="pt-4 border-t flex justify-end gap-2">
+        <DialogFooter className="border-t border-[var(--line)] pt-4 flex justify-end gap-2">
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             onClick={() => onOpenChange(false)}
-            className="rounded-xl text-zinc-500 hover:bg-zinc-100"
             disabled={submitting}
           >
             Batal
           </Button>
           <Button
             type="button"
+            variant="destructive"
             onClick={handleConfirmDelete}
             disabled={submitting}
-            className="bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-semibold shadow-sm px-4"
           >
             {submitting ? "Menghapus..." : "Ya, Hapus Piutang"}
           </Button>

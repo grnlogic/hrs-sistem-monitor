@@ -3,9 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
 import {
-  CheckCircle2,
-  ArrowRight,
-} from "lucide-react";
+  ErrorBanner,
+  LoadingSkeleton,
+  PageHeader,
+  StatusText,
+} from "@/components/ui/hrd";
 import { attendanceAPI, employeeAPI, generateSalaryAPI, salaryAPI, setAuthToken, type CompanyFilter } from "@/lib/api";
 import {
   exportSalarySlipsPdf,
@@ -943,79 +945,98 @@ export function SalaryStepperDashboard({ pageType }: { pageType: PageType }) {
   const allInputDone = generatedRows.length > 0 && generatedRows.every((row) => inputDoneBySalaryId[row.id]);
 
   if (status === "loading") {
-    return <div className="p-6 text-sm">Memuat sesi...</div>;
+    return <LoadingSkeleton variant="table" />;
   }
 
   return (
-    <div className="space-y-6 p-6">
-      <div className="rounded-lg border bg-card p-4">
-        <h1 className="text-xl font-semibold">
-          {pageType === "staff" ? "Penggajian Bulanan (Staff & Non-Staff Bulanan)" : "Gaji Non-Staff (Mingguan)"}
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {pageType === "staff"
-            ? "Mencakup Staff Kantor serta karyawan berstatus penggajian bulanan (Sales, Mandor, dll.) | "
-            : "Upah mingguan karyawan pabrik berdasarkan kehadiran harian | "}
-          Status periode: <span className="font-semibold">{workflowStatus}</span> | Periode: <span className="font-semibold">{periodLabel}</span>
-        </p>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title={
+          pageType === "staff"
+            ? "Penggajian Bulanan"
+            : "Gaji Non-Staff (Mingguan)"
+        }
+        description={
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>
+              {pageType === "staff"
+                ? "Staff kantor dan karyawan penggajian bulanan (Sales, Mandor, dll.)"
+                : "Upah mingguan karyawan pabrik berdasarkan kehadiran harian"}
+            </span>
+            <span>·</span>
+            <span>
+              Periode:{" "}
+              <strong className="font-medium text-[var(--ink)]">
+                {periodLabel}
+              </strong>
+            </span>
+            <span>·</span>
+            <StatusText
+              tone={
+                workflowStatus === "EXPORTED"
+                  ? "ok"
+                  : workflowStatus === "INPUT_DONE"
+                  ? "warn"
+                  : "plain"
+              }
+            >
+              {workflowStatus}
+            </StatusText>
+          </span>
+        }
+      />
 
-      <div className="rounded-lg border bg-card p-4">
-        <div className="flex flex-col md:flex-row items-center gap-4">
-          {[
-            { id: 1, label: "Generate", desc: pageType === "staff" ? "Pilih periode & divisi" : "Tarik data absensi" },
-            { id: 2, label: "Input Bonus & Potongan", desc: "Sesuaikan gaji" },
-            { id: 3, label: "Finalisasi & Export", desc: "Simpan & cetak PDF" }
-          ].map((s, i, arr) => {
-            const stepId = s.id as Step;
-            const stepAccessible =
-              stepId === 1 ||
-              (stepId === 2 && generatedRows.length > 0) ||
-              (stepId === 3 &&
-                generatedRows.length > 0 &&
-                (allInputDone ||
-                  workflowStatus === "INPUT_DONE" ||
-                  workflowStatus === "EXPORTED"));
-            const done =
-              activeStep > stepId ||
-              (stepId === 2 && generatedRows.length > 0 && activeStep === 1) ||
-              (stepId === 3 && workflowStatus === "EXPORTED");
-            const active = activeStep === stepId;
-            const clickable = stepAccessible || active;
-            return (
-              <div key={s.id} className="flex items-center w-full">
-                <button
-                  type="button"
-                  onClick={() => { if (clickable) setActiveStep(stepId); }}
-                  className={`flex items-center gap-3 w-full p-3 rounded-lg transition-all duration-200 ${
-                    active ? "bg-primary/10 border border-primary/20 shadow-sm" : 
-                    done ? "hover:bg-accent border border-transparent cursor-pointer" : 
-                    "opacity-50 cursor-not-allowed border border-transparent"
-                  }`}
-                >
-                  <div className={`flex items-center justify-center w-8 h-8 rounded-full font-bold text-sm shrink-0 ${
-                    active ? "bg-primary text-primary-foreground shadow-sm" :
-                    done ? "bg-success text-success-foreground" :
-                    "bg-muted text-muted-foreground"
-                  }`}>
-                    {done && !active ? <CheckCircle2 className="w-5 h-5" /> : s.id}
-                  </div>
-                  <div className="text-left">
-                    <p className={`text-sm font-bold ${active ? "text-primary" : "text-foreground"}`}>{s.label}</p>
-                    <p className="text-xs text-muted-foreground hidden sm:block">{s.desc}</p>
-                  </div>
-                </button>
-                {i < arr.length - 1 && (
-                  <ArrowRight className="hidden md:block mx-2 text-muted-foreground/40 w-5 h-5 shrink-0" />
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      <ol className="hrd-steps">
+        {[
+          { id: 1, label: "Generate" },
+          { id: 2, label: "Bonus & potongan" },
+          { id: 3, label: "Export" },
+        ].map((s) => {
+          const stepId = s.id as Step;
+          const stepAccessible =
+            stepId === 1 ||
+            (stepId === 2 && generatedRows.length > 0) ||
+            (stepId === 3 &&
+              generatedRows.length > 0 &&
+              (allInputDone ||
+                workflowStatus === "INPUT_DONE" ||
+                workflowStatus === "EXPORTED"));
+          const done =
+            activeStep > stepId ||
+            (stepId === 2 && generatedRows.length > 0 && activeStep === 1) ||
+            (stepId === 3 && workflowStatus === "EXPORTED");
+          const active = activeStep === stepId;
+          const clickable = stepAccessible || active;
+          return (
+            <li
+              key={s.id}
+              className={active ? "cur" : done ? "done" : ""}
+            >
+              <button
+                type="button"
+                disabled={!clickable}
+                onClick={() => {
+                  if (clickable) setActiveStep(stepId);
+                }}
+                className="flex w-full items-center gap-2 text-left text-inherit disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+              >
+                <b>{String(s.id).padStart(2, "0")}</b>
+                <span>/ {s.label}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
 
-      {error && <div className="rounded-lg border bg-card p-3 text-sm text-destructive">{error}</div>}
-      {message && <div className="rounded-lg border bg-card p-3 text-sm text-foreground">{message}</div>}
+      {error && <ErrorBanner message={error} />}
+      {message && (
+        <section
+          role="status"
+          className="hrd-tile border-l-2 border-l-[var(--accent)]"
+        >
+          <p className="text-[14px] text-[var(--ink)]">{message}</p>
+        </section>
+      )}
 
       <NonStaffRekapPopup rekapPopup={rekapPopup} setRekapPopup={setRekapPopup} />
 

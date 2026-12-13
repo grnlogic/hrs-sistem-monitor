@@ -1,24 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { Badge } from "@/components/ui/display/badge";
-import { Button } from "@/components/ui/form/button";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/display/table";
+  BentoGrid,
+  BentoTile,
+  StatusText,
+  StickyActionBar,
+  Tag,
+} from "@/components/ui/hrd";
 import { formatCurrency } from "@/lib/utils";
-import { ArrowRight, Settings } from "lucide-react";
 import { NonStaffMasterDataFixDialog } from "./nonstaff-master-datafix-dialog";
 import {
   type SnapshotRow,
@@ -67,255 +57,233 @@ export function NonStaffStep2BonusPotongan(props: NonStaffStep2Props) {
 
   return (
     <>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-          <div>
-            <CardTitle>Fase 2. Input Bonus &amp; Potongan</CardTitle>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setIsDataFixDialogOpen(true)}
-            className="rounded-xl border-zinc-200 text-xs h-9 gap-1.5 font-medium hover:bg-zinc-100 text-zinc-700 shrink-0"
-          >
-            <Settings className="w-3.5 h-3.5 text-zinc-500" />
-            Setting Data Fix
-          </Button>
-        </CardHeader>
-      <CardContent className="space-y-4">
-        {/* Panel: daftar karyawan yang di-skip karena statusnya sudah Dibayar */}
-        {paidSkippedEmployees.length > 0 && (
-          <div className="rounded-md border border-emerald-200 bg-emerald-50 p-3">
-            <p className="text-xs font-semibold text-emerald-800 mb-1.5">
-              {paidSkippedEmployees.length} karyawan tidak ditarik ke Fase ini — sudah berstatus <span className="font-bold">Dibayar</span> di periode &amp; lokasi ini:
-            </p>
-            <ul className="list-disc list-inside space-y-0.5">
-              {paidSkippedEmployees.map((nama, idx) => (
-                <li key={idx} className="text-xs text-emerald-700">
-                  {nama}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {/* Panel: daftar karyawan yang dilewati karena tanggal kerjanya sudah Dibayar di lokasi lain */}
-        {paidOtherLocationWarnings.length > 0 && (
-          <div className="rounded-md border border-amber-300 bg-amber-50 p-3">
-            <p className="text-xs font-semibold text-amber-900 mb-1.5">
-              {paidOtherLocationWarnings.length} data hari kerja dilewati — sudah berstatus{" "}
-              <span className="font-bold">Dibayar di lokasi lain</span>:
-            </p>
-            <ul className="list-disc list-inside space-y-0.5">
-              {paidOtherLocationWarnings.map((item, idx) => (
-                <li key={`${item.karyawanId}-${item.tanggal}-${idx}`} className="text-xs text-amber-800">
-                  {item.nama} ({item.tanggal}): sudah Dibayar di{" "}
-                  <span className="font-semibold">{item.lokasi}</span>
-                  {item.rekapId ? ` (Rekap #${item.rekapId})` : ""}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        <div className="overflow-x-auto rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Nama</TableHead>
-                <TableHead>Divisi</TableHead>
-                <TableHead>Hari Efektif</TableHead>
-                <TableHead>Upah Harian</TableHead>
-                <TableHead>Total dari Hari</TableHead>
-                <TableHead>Total Bonus</TableHead>
-                <TableHead>Total Potongan</TableHead>
-                <TableHead>Gaji Akhir</TableHead>
-                <TableHead>Detail Bonus</TableHead>
-                <TableHead>Detail Potongan</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Aksi</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {snapshotRows.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={11}>
-                    Belum ada snapshot data.
-                  </TableCell>
-                </TableRow>
-              ) : (
-                snapshotRows.map((row) => {
-                  const input =
-                    inputsBySalaryId[row.gajiId] ||
-                    buildDefaultInputState();
-                  const calc = calculatedForSnapshot(row);
-                  const totalDariHari = Math.round(
-                    row.hariEfektif * row.upahHarian
-                  );
-
-                  const bonusDetails = input.bonusItems.filter(
-                    (item) =>
-                      item.judul.trim() && toNumber(item.nominal) !== 0
-                  );
-                  const potonganDetails = input.potonganItems.filter(
-                    (item) =>
-                      item.judul.trim() && toNumber(item.nominal) !== 0
-                  );
-
-                  return (
-                    <TableRow key={row.gajiId}>
-                      <TableCell>
-                        <div className="flex items-center gap-1.5">
-                          <span className="font-medium">{row.nama}</span>
-                          <CompanyBadge lokasi={row.lokasiDefault} />
-                        </div>
-                      </TableCell>
-                      <TableCell>{row.divisi}</TableCell>
-                      <TableCell>{row.hariEfektif}</TableCell>
-                      <TableCell>
-                        {formatCurrency(row.upahHarian)}
-                      </TableCell>
-                      <TableCell>{formatCurrency(totalDariHari)}</TableCell>
-                      <TableCell>
-                        {formatCurrency(calc.totalBonus)}
-                      </TableCell>
-                      <TableCell>
-                        {formatCurrency(calc.totalPotongan)}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          {formatCurrency(calc.gajiBersih)}
-                          {calc.gajiBersih !== calc.gajiBersihSebelumBulat && (
-                            <Badge
-                              variant="outline"
-                              className="whitespace-nowrap text-[10px] font-normal text-muted-foreground"
-                            >
-                              dibulatkan dari {formatCurrency(calc.gajiBersihSebelumBulat)}
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {bonusDetails.length === 0 ? (
-                          <span className="text-muted-foreground">-</span>
-                        ) : (
-                          <div className="space-y-1 text-xs">
-                            {bonusDetails.map((item, idx) => (
-                              <p
-                                key={`bonus-detail-${row.gajiId}-${idx}`}
-                              >
-                                {item.judul}:{" "}
-                                <span className="font-medium">
-                                  {formatCurrency(toNumber(item.nominal))}
-                                </span>
-                              </p>
-                            ))}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {potonganDetails.length === 0 ? (
-                          <span className="text-muted-foreground">-</span>
-                        ) : (
-                          <div className="space-y-1 text-xs">
-                            {potonganDetails.map((item, idx) => (
-                              <p
-                                key={`potongan-detail-${row.gajiId}-${idx}`}
-                              >
-                                {item.judul}:{" "}
-                                <span className="font-medium">
-                                  {formatCurrency(toNumber(item.nominal))}
-                                </span>
-                              </p>
-                            ))}
-                          </div>
-                        )}
-                      </TableCell>
-                      <TableCell className="space-y-1">
-                        {row.statusPembayaran === "Tidak Ada Absensi" && (
-                          <div>
-                            <Badge className="border-[hsl(var(--warning)/0.35)] bg-[hsl(var(--warning)/0.16)] text-[hsl(var(--warning-foreground))] hover:bg-[hsl(var(--warning)/0.22)] border-dashed border">
-                              Tidak Ada Absensi
-                            </Badge>
-                          </div>
-                        )}
-                        {(row.statusPembayaran || "").toLowerCase() === "dibayar" && (
-                          <div>
-                            <Badge className="border-emerald-300 bg-emerald-100 text-emerald-800">
-                              Sudah Dibayar
-                            </Badge>
-                          </div>
-                        )}
-                        <div>
-                          {doneBySalaryId[row.gajiId] ? (
-                            <Badge>Selesai</Badge>
-                          ) : (
-                            <Badge variant="secondary">Belum</Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        {(row.statusPembayaran || "").toLowerCase() === "dibayar" ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            disabled
-                            className="gap-2 opacity-60 cursor-not-allowed"
-                            title="Gaji sudah dibayar, data bonus/potongan tidak dapat diubah"
-                          >
-                            Sudah Dibayar
-                          </Button>
-                        ) : (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openInputDialog(row)}
-                            className="gap-2"
-                          >
-                            Input
-                          </Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  );
-                })
-              )}
-            </TableBody>
-          </Table>
-        </div>
-
-        {allDone ? (
-          <div className="flex justify-end pt-4 border-t mt-4">
-            <Button
-              onClick={() => setStep(3)}
-              size="lg"
-              className="w-full md:w-auto gap-2"
+      <BentoGrid>
+        <BentoTile
+          span={12}
+          title="Fase 2: Input Bonus & Potongan"
+          topRight={
+            <button
+              type="button"
+              className="hrd-btn sm"
+              onClick={() => setIsDataFixDialogOpen(true)}
             >
-              Lanjut ke Export{" "}
-              <ArrowRight className="w-4 h-4" />
-            </Button>
+              Setting Data Fix
+            </button>
+          }
+        >
+          {paidSkippedEmployees.length > 0 && (
+            <div className="mb-4 border-l-2 border-l-[var(--ok)] bg-[var(--sunken)] px-4 py-3 text-[14px] text-[var(--ink)]">
+              <p className="mb-1.5 font-medium">
+                {paidSkippedEmployees.length} karyawan tidak ditarik ke Fase ini — sudah berstatus{" "}
+                <strong className="font-bold">Dibayar</strong> di periode &amp; lokasi ini:
+              </p>
+              <ul className="list-disc list-inside space-y-0.5 text-[var(--ink2)]">
+                {paidSkippedEmployees.map((nama, idx) => (
+                  <li key={idx}>{nama}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {paidOtherLocationWarnings.length > 0 && (
+            <div className="mb-4 border-l-2 border-l-[var(--warn)] bg-[var(--sunken)] px-4 py-3 text-[14px] text-[var(--ink)]">
+              <p className="mb-1.5 font-medium">
+                {paidOtherLocationWarnings.length} data hari kerja dilewati — sudah berstatus{" "}
+                <strong className="font-bold">Dibayar di lokasi lain</strong>:
+              </p>
+              <ul className="list-disc list-inside space-y-0.5 text-[var(--ink2)]">
+                {paidOtherLocationWarnings.map((item, idx) => (
+                  <li key={`${item.karyawanId}-${item.tanggal}-${idx}`}>
+                    {item.nama} ({item.tanggal}): sudah Dibayar di{" "}
+                    <strong className="font-medium text-[var(--ink)]">
+                      {item.lokasi}
+                    </strong>
+                    {item.rekapId ? ` (Rekap #${item.rekapId})` : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="hrd-tbl">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nama</th>
+                  <th>Divisi</th>
+                  <th className="right tabular-nums">Hari Efektif</th>
+                  <th className="right tabular-nums">Upah Harian</th>
+                  <th className="right tabular-nums">Total dari Hari</th>
+                  <th className="right tabular-nums">Total Bonus</th>
+                  <th className="right tabular-nums">Total Potongan</th>
+                  <th className="right tabular-nums">Gaji Akhir</th>
+                  <th>Detail Bonus</th>
+                  <th>Detail Potongan</th>
+                  <th>Status</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {snapshotRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={12} className="text-[var(--ink2)]">
+                      Belum ada snapshot data.
+                    </td>
+                  </tr>
+                ) : (
+                  snapshotRows.map((row) => {
+                    const input =
+                      inputsBySalaryId[row.gajiId] || buildDefaultInputState();
+                    const calc = calculatedForSnapshot(row);
+                    const totalDariHari = Math.round(
+                      row.hariEfektif * row.upahHarian
+                    );
+
+                    const bonusDetails = input.bonusItems.filter(
+                      (item) =>
+                        item.judul.trim() && toNumber(item.nominal) !== 0
+                    );
+                    const potonganDetails = input.potonganItems.filter(
+                      (item) =>
+                        item.judul.trim() && toNumber(item.nominal) !== 0
+                    );
+                    const isPaid =
+                      (row.statusPembayaran || "").toLowerCase() === "dibayar";
+
+                    return (
+                      <tr key={row.gajiId}>
+                        <td>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-medium text-[var(--ink)]">
+                              {row.nama}
+                            </span>
+                            <CompanyBadge lokasi={row.lokasiDefault} />
+                          </div>
+                        </td>
+                        <td>{row.divisi}</td>
+                        <td className="right tabular-nums">{row.hariEfektif}</td>
+                        <td className="right tabular-nums">{formatCurrency(row.upahHarian)}</td>
+                        <td className="right tabular-nums">{formatCurrency(totalDariHari)}</td>
+                        <td className="right tabular-nums">{formatCurrency(calc.totalBonus)}</td>
+                        <td className="right tabular-nums">
+                          {formatCurrency(calc.totalPotongan)}
+                        </td>
+                        <td className="right tabular-nums font-bold text-[var(--ink)]">
+                          <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <span>{formatCurrency(calc.gajiBersih)}</span>
+                            {calc.gajiBersih !== calc.gajiBersihSebelumBulat && (
+                              <Tag>
+                                dibulatkan dari{" "}
+                                {formatCurrency(calc.gajiBersihSebelumBulat)}
+                              </Tag>
+                            )}
+                          </div>
+                        </td>
+                        <td>
+                          {bonusDetails.length === 0 ? (
+                            <span className="text-[var(--ink2)]">-</span>
+                          ) : (
+                            <div className="space-y-0.5 text-[14px]">
+                              {bonusDetails.map((item, idx) => (
+                                <p key={`bonus-detail-${row.gajiId}-${idx}`}>
+                                  {item.judul}:{" "}
+                                  <span className="font-medium tabular-nums">
+                                    {formatCurrency(toNumber(item.nominal))}
+                                  </span>
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          {potonganDetails.length === 0 ? (
+                            <span className="text-[var(--ink2)]">-</span>
+                          ) : (
+                            <div className="space-y-0.5 text-[14px]">
+                              {potonganDetails.map((item, idx) => (
+                                <p key={`potongan-detail-${row.gajiId}-${idx}`}>
+                                  {item.judul}:{" "}
+                                  <span className="font-medium tabular-nums">
+                                    {formatCurrency(toNumber(item.nominal))}
+                                  </span>
+                                </p>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <div className="flex flex-col gap-1">
+                            {row.statusPembayaran === "Tidak Ada Absensi" && (
+                              <StatusText tone="warn">
+                                Tidak Ada Absensi
+                              </StatusText>
+                            )}
+                            {isPaid && (
+                              <StatusText tone="ok">Sudah Dibayar</StatusText>
+                            )}
+                            {doneBySalaryId[row.gajiId] ? (
+                              <StatusText tone="ok">Selesai</StatusText>
+                            ) : (
+                              <StatusText tone="plain">Belum</StatusText>
+                            )}
+                          </div>
+                        </td>
+                        <td>
+                          {isPaid ? (
+                            <button
+                              type="button"
+                              disabled
+                              className="hrd-btn sm"
+                              title="Gaji sudah dibayar, data bonus/potongan tidak dapat diubah"
+                            >
+                              Sudah Dibayar
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => openInputDialog(row)}
+                              className="hrd-btn sm"
+                            >
+                              Input
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
           </div>
+        </BentoTile>
+      </BentoGrid>
+
+      <StickyActionBar>
+        {allDone ? (
+          <button
+            type="button"
+            className="hrd-btn primary"
+            onClick={() => setStep(3)}
+          >
+            Lanjut ke Export
+          </button>
         ) : (
           snapshotRows.length > 0 && (
-            <div className="flex justify-end pt-4 border-t mt-4">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onMarkAllDone}
-                size="lg"
-                className="w-full md:w-auto"
-              >
-                Tandai Semua Selesai (Tanpa Penyesuaian)
-              </Button>
-            </div>
+            <button
+              type="button"
+              className="hrd-btn"
+              onClick={onMarkAllDone}
+            >
+              Tandai Semua Selesai (Tanpa Penyesuaian)
+            </button>
           )
         )}
-      </CardContent>
-    </Card>
+      </StickyActionBar>
 
-    <NonStaffMasterDataFixDialog
-      isOpen={isDataFixDialogOpen}
-      onClose={() => setIsDataFixDialogOpen(false)}
-    />
-  </>
+      <NonStaffMasterDataFixDialog
+        isOpen={isDataFixDialogOpen}
+        onClose={() => setIsDataFixDialogOpen(false)}
+      />
+    </>
   );
 }

@@ -5,12 +5,7 @@ import { Input } from "@/components/ui/form/input";
 import { Button } from "@/components/ui/form/button";
 import { Checkbox } from "@/components/ui/form/checkbox";
 import { CreatableCombobox } from "@/components/ui/form/creatable-combobox";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
+import { Tag } from "@/components/ui/hrd";
 import {
   Dialog,
   DialogContent,
@@ -19,18 +14,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/overlay/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/display/table";
-import { Badge } from "@/components/ui/display/badge";
 import { formatCurrency } from "@/lib/utils";
 import { roundUpToHundred, calcGajiBersih } from "@/lib/salary-utils";
-import { Plus, Trash2, Save, RotateCcw, Settings } from "lucide-react";
 import { useMasterGajiItems } from "./master-gaji-items";
 import { NonStaffMasterDataFixDialog } from "./nonstaff-master-datafix-dialog";
 import { salaryAPI } from "@/lib/api/gaji";
@@ -270,90 +255,84 @@ export function NonStaffInputDialog(props: NonStaffInputDialogProps) {
 
         {selectedSnapshot ? (
           <div className="space-y-4">
-            <Card>
-              <CardContent className="pt-6">
-                <p className="mb-2 text-sm font-semibold">
-                  Ringkasan Kehadiran
+            <div className="border border-[var(--line)] bg-[var(--sunken)] p-4">
+              <p className="mb-2 text-[14px] font-medium text-[var(--ink)]">
+                Ringkasan Kehadiran
+              </p>
+              <div className="grid grid-cols-2 gap-2 text-[14px] md:grid-cols-3 tabular-nums">
+                <p>
+                  Hari Hadir:{" "}
+                  <strong className="font-medium text-[var(--ink)]">
+                    {selectedSnapshot.hariHadir}
+                  </strong>
                 </p>
-                <div className="grid grid-cols-2 gap-2 text-sm md:grid-cols-3">
-                  <p>
-                    Hari Hadir:{" "}
-                    <span className="font-semibold">
-                      {selectedSnapshot.hariHadir}
-                    </span>
-                  </p>
-                  <p>
-                    Setengah Hari:{" "}
-                    <span className="font-semibold">
-                      {selectedSnapshot.setengahHari}
-                    </span>
-                  </p>
-                  <p>
-                    Lembur:{" "}
-                    <span className="font-semibold">
-                      {selectedSnapshot.lembur}
-                    </span>
-                  </p>
-                  <p>
-                    Hari Efektif:{" "}
-                    <span className="font-semibold">
-                      {selectedSnapshot.hariEfektif}
-                    </span>
-                  </p>
-                  <p>
-                    Upah Harian:{" "}
-                    <span className="font-semibold">
-                      {formatCurrency(selectedSnapshot.upahHarian)}
-                    </span>
-                  </p>
-                  <p>
-                    Gaji Pokok:{" "}
-                    <span className="font-semibold">
-                      {formatCurrency(selectedSnapshot.gajiPokok)}
-                    </span>
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
+                <p>
+                  Setengah Hari:{" "}
+                  <strong className="font-medium text-[var(--ink)]">
+                    {selectedSnapshot.setengahHari}
+                  </strong>
+                </p>
+                <p>
+                  Lembur:{" "}
+                  <strong className="font-medium text-[var(--ink)]">
+                    {selectedSnapshot.lembur}
+                  </strong>
+                </p>
+                <p>
+                  Hari Efektif:{" "}
+                  <strong className="font-medium text-[var(--ink)]">
+                    {selectedSnapshot.hariEfektif}
+                  </strong>
+                </p>
+                <p>
+                  Upah Harian:{" "}
+                  <strong className="font-medium text-[var(--ink)]">
+                    {formatCurrency(selectedSnapshot.upahHarian)}
+                  </strong>
+                </p>
+                <p>
+                  Gaji Pokok:{" "}
+                  <strong className="font-medium text-[var(--ink)]">
+                    {formatCurrency(selectedSnapshot.gajiPokok)}
+                  </strong>
+                </p>
+              </div>
+            </div>
 
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-                <CardTitle className="text-base">Bonus</CardTitle>
-                <div className="flex items-center gap-2">
-                  <Button
+            <div className="border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[14px] font-medium text-[var(--ink)]">Bonus</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
                     type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 text-xs gap-1.5 text-zinc-700 border-zinc-300 hover:bg-zinc-100"
+                    className="hrd-btn sm"
                     onClick={() => setIsDataFixOpen(true)}
                   >
-                    <Settings className="w-3.5 h-3.5 text-zinc-500" /> Setting Data Fix
-                  </Button>
-                  <Button
+                    Setting Data Fix
+                  </button>
+                  <button
                     type="button"
-                    variant="outline"
-                    size="sm"
+                    className="hrd-btn sm"
                     disabled={!canEditSalary}
-                    className="h-8 text-xs gap-1.5 text-zinc-700 border-zinc-300 hover:bg-zinc-100"
                     onClick={handleResetBonus}
                   >
-                    <RotateCcw className="w-3.5 h-3.5" /> Reset Bonus
-                  </Button>
+                    Reset Bonus
+                  </button>
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Judul Bonus</TableHead>
-                      <TableHead>Nominal</TableHead>
-                      <TableHead className="w-[140px]">Aksi</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+              </div>
+              <div className="hrd-tbl">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Judul Bonus</th>
+                      <th>Nominal</th>
+                      <th className="w-[150px]">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
                     {draftState.bonusItems.map((item, index) => (
-                      <TableRow key={`bonus-${selectedSnapshot.gajiId}-${index}`}>
-                        <TableCell>
+                      <tr key={`bonus-${selectedSnapshot.gajiId}-${index}`}>
+                        <td>
                           <CreatableCombobox
                             options={bonusOptions}
                             value={item.judul}
@@ -366,91 +345,87 @@ export function NonStaffInputDialog(props: NonStaffInputDialogProps) {
                               handleSelectComboboxItem("bonusItems", index, opt)
                             }
                           />
-                        </TableCell>
-                        <TableCell>
+                        </td>
+                        <td>
                           <Input
                             type="number"
                             min={0}
                             placeholder="0"
                             onWheel={(e) => e.currentTarget.blur()}
                             value={
-                              toNumber(item.nominal) === 0
-                                ? ""
-                                : item.nominal
+                              toNumber(item.nominal) === 0 ? "" : item.nominal
                             }
                             disabled={!canEditSalary}
                             onChange={(event) =>
-                              updateDraftItem("bonusItems", index, "nominal", event.target.value)
+                              updateDraftItem(
+                                "bonusItems",
+                                index,
+                                "nominal",
+                                event.target.value
+                              )
                             }
                           />
-                        </TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1">
-                            <Button
+                        </td>
+                        <td>
+                          <div className="flex items-center gap-1.5">
+                            <button
                               type="button"
-                              variant="ghost"
-                              size="sm"
                               title="Reset nominal bonus ini ke 0"
-                              className="h-8 text-xs text-zinc-600 hover:text-amber-700 hover:bg-amber-50 gap-1 px-2"
+                              className="hrd-btn sm"
                               disabled={!canEditSalary}
-                              onClick={() => updateDraftItem("bonusItems", index, "nominal", "0")}
+                              onClick={() =>
+                                updateDraftItem("bonusItems", index, "nominal", "0")
+                              }
                             >
-                              <RotateCcw className="w-3 h-3" /> Reset
-                            </Button>
-                            <Button
+                              Reset
+                            </button>
+                            <button
                               type="button"
-                              variant="ghost"
-                              size="icon"
-                              className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              className="hrd-btn sm danger"
                               disabled={!canEditSalary}
                               onClick={() => deleteDraftItem("bonusItems", index)}
                             >
-                              <Trash2 className="w-4 h-4" />
-                            </Button>
+                              Hapus
+                            </button>
                           </div>
-                        </TableCell>
-                      </TableRow>
+                        </td>
+                      </tr>
                     ))}
-                  </TableBody>
-                </Table>
-                <div className="flex items-center justify-between mt-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!canEditSalary}
-                    onClick={() => addDraftItem("bonusItems")}
-                    className="gap-1 text-primary border-primary/20 hover:bg-primary/5"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Tambah Bonus
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={!canEditSalary}
-                    className="h-8 text-xs gap-1.5 text-red-600 border-red-200 hover:bg-red-50 hover:text-red-700"
-                    onClick={handleResetBonus}
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" /> Reset Semua Bonus
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
+                  </tbody>
+                </table>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  className="hrd-btn sm"
+                  disabled={!canEditSalary}
+                  onClick={() => addDraftItem("bonusItems")}
+                >
+                  Tambah Bonus
+                </button>
+                <button
+                  type="button"
+                  className="hrd-btn sm danger"
+                  disabled={!canEditSalary}
+                  onClick={handleResetBonus}
+                >
+                  Reset Semua Bonus
+                </button>
+              </div>
+            </div>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Potongan</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Judul Potongan</TableHead>
-                      <TableHead>Nominal</TableHead>
-                      <TableHead className="w-[80px]">Hapus</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
+            <div className="border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3">
+              <p className="text-[14px] font-medium text-[var(--ink)]">Potongan</p>
+              <div className="hrd-tbl">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Judul Potongan</th>
+                      <th>Nominal</th>
+                      <th className="w-[90px]">Hapus</th>
+                    </tr>
+                  </thead>
+                  <tbody>
                     {draftState.potonganItems
                       .filter(
                         (item) =>
@@ -465,22 +440,35 @@ export function NonStaffInputDialog(props: NonStaffInputDialogProps) {
                           piutangInfo && item.judul.toLowerCase() === "pinjaman"
                         );
                         return (
-                          <TableRow key={`potongan-${selectedSnapshot.gajiId}-${index}`}>
-                            <TableCell>
+                          <tr key={`potongan-${selectedSnapshot.gajiId}-${index}`}>
+                            <td>
                               <CreatableCombobox
                                 options={potonganOptions}
                                 value={item.judul}
-                                disabled={!canEditSalary || isPinjamanTerkelola || piutangKonflik}
+                                disabled={
+                                  !canEditSalary ||
+                                  isPinjamanTerkelola ||
+                                  piutangKonflik
+                                }
                                 placeholder="Pilih atau ketik nama potongan..."
                                 onChange={(judul) =>
-                                  updateDraftItem("potonganItems", index, "judul", judul)
+                                  updateDraftItem(
+                                    "potonganItems",
+                                    index,
+                                    "judul",
+                                    judul
+                                  )
                                 }
                                 onSelectOption={(opt) =>
-                                  handleSelectComboboxItem("potonganItems", index, opt)
+                                  handleSelectComboboxItem(
+                                    "potonganItems",
+                                    index,
+                                    opt
+                                  )
                                 }
                               />
-                            </TableCell>
-                            <TableCell>
+                            </td>
+                            <td>
                               <Input
                                 type={isPinjamanTerkelola ? "text" : "number"}
                                 min={0}
@@ -495,342 +483,369 @@ export function NonStaffInputDialog(props: NonStaffInputDialogProps) {
                                       ? ""
                                       : item.nominal
                                 }
-                                disabled={!canEditSalary || isPinjamanTerkelola || piutangKonflik}
+                                disabled={
+                                  !canEditSalary ||
+                                  isPinjamanTerkelola ||
+                                  piutangKonflik
+                                }
                                 onChange={(event) =>
-                                  updateDraftItem("potonganItems", index, "nominal", event.target.value)
+                                  updateDraftItem(
+                                    "potonganItems",
+                                    index,
+                                    "nominal",
+                                    event.target.value
+                                  )
                                 }
                               />
-                            </TableCell>
-                            <TableCell>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                                disabled={item.isDefault || isPinjamanTerkelola || piutangKonflik}
-                                onClick={() => deleteDraftItem("potonganItems", index)}
+                            </td>
+                            <td>
+                              <button
+                                type="button"
+                                className="hrd-btn sm danger"
+                                disabled={
+                                  item.isDefault ||
+                                  isPinjamanTerkelola ||
+                                  piutangKonflik
+                                }
+                                onClick={() =>
+                                  deleteDraftItem("potonganItems", index)
+                                }
                               >
-                                <Trash2 className="w-4 h-4" />
-                              </Button>
-                            </TableCell>
-                          </TableRow>
+                                Hapus
+                              </button>
+                            </td>
+                          </tr>
                         );
                       })}
-                  </TableBody>
-                </Table>
-                <Button
-                  variant="outline"
-                  size="sm"
+                  </tbody>
+                </table>
+              </div>
+              <div>
+                <button
+                  type="button"
+                  className="hrd-btn sm"
                   disabled={!canEditSalary}
                   onClick={() => addDraftItem("potonganItems")}
-                  className="mt-2 gap-1 text-primary border-primary/20 hover:bg-primary/5"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Tambah Potongan
-                </Button>
-                {bayarMingguIni && pakaiUangPribadi && nominalCicilanEfektif > 0 && (
-                  <div className="rounded-md border border-emerald-300 bg-emerald-50/70 p-2.5 text-xs text-emerald-900 mt-3">
-                    <p className="font-semibold flex items-center gap-1.5">
-                      <span>💵</span> Cicilan Piutang Dibayar Tunai
-                    </p>
-                    <p className="text-[11px] text-emerald-800 mt-1">
-                      Cicilan sebesar <span className="font-bold">{formatCurrency(nominalCicilanEfektif)}</span> dibayar menggunakan uang pribadi (tunai). Tidak dipotong dari slip gaji dan tidak mengurangi take-home pay.
-                    </p>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+                  Tambah Potongan
+                </button>
+              </div>
+              {bayarMingguIni && pakaiUangPribadi && nominalCicilanEfektif > 0 && (
+                <div className="border-l-2 border-l-[var(--ok)] bg-[var(--sunken)] px-4 py-3 text-[14px] text-[var(--ink)]">
+                  <p className="font-medium">Cicilan Piutang Dibayar Tunai</p>
+                  <p className="mt-1 text-[var(--ink2)]">
+                    Cicilan sebesar{" "}
+                    <strong className="font-medium text-[var(--ink)]">
+                      {formatCurrency(nominalCicilanEfektif)}
+                    </strong>{" "}
+                    dibayar menggunakan uang pribadi (tunai). Tidak dipotong dari
+                    slip gaji dan tidak mengurangi take-home pay.
+                  </p>
+                </div>
+              )}
+            </div>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Informasi Piutang & Pinjaman</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {piutangKonflik && (
-                  <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs text-amber-900">
-                    <p className="font-semibold">
-                      Data piutang tidak sehat: karyawan ini memiliki {piutangAktifCount} piutang
-                      aktif sekaligus (sistem hanya mengizinkan 1).
-                    </p>
-                    <p className="mt-1">
-                      Kontrol cicilan dikunci dan rekapan tidak dapat disimpan sampai data
-                      dirapikan (lunasi/cek di halaman Loans). Hubungi admin.
-                    </p>
-                  </div>
-                )}
-                {piutangInfo ? (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="bg-zinc-50 p-2.5 rounded-lg border">
-                        <p className="font-semibold text-zinc-500">Sisa Saldo</p>
-                        <p className="text-sm font-bold text-zinc-950 mt-0.5">
-                          {formatCurrency(piutangInfo.sisaSaldo)}
-                        </p>
-                      </div>
-                      <div className="bg-zinc-50 p-2.5 rounded-lg border">
-                        <p className="font-semibold text-zinc-500">Cicilan / Minggu</p>
-                        <p className="text-sm font-bold text-zinc-950 mt-0.5">
-                          {formatCurrency(piutangInfo.jumlahCicilan)}
-                        </p>
-                      </div>
+            <div className="border border-[var(--line)] bg-[var(--surface)] p-4 space-y-4">
+              <p className="text-[14px] font-medium text-[var(--ink)]">
+                Informasi Piutang &amp; Pinjaman
+              </p>
+              {piutangKonflik && (
+                <div className="border-l-2 border-l-[var(--warn)] bg-[var(--sunken)] px-4 py-3 text-[14px] text-[var(--ink)]">
+                  <p className="font-medium">
+                    Data piutang tidak sehat: karyawan ini memiliki {piutangAktifCount}{" "}
+                    piutang aktif sekaligus (sistem hanya mengizinkan 1).
+                  </p>
+                  <p className="mt-1 text-[var(--ink2)]">
+                    Kontrol cicilan dikunci dan rekapan tidak dapat disimpan sampai
+                    data dirapikan (lunasi/cek di halaman Piutang). Hubungi admin.
+                  </p>
+                </div>
+              )}
+              {piutangInfo ? (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="border border-[var(--line)] bg-[var(--sunken)] p-3">
+                      <p className="text-[14px] text-[var(--ink2)]">Sisa Saldo</p>
+                      <p className="mt-1 text-[16px] font-bold tabular-nums text-[var(--ink)]">
+                        {formatCurrency(piutangInfo.sisaSaldo)}
+                      </p>
                     </div>
-
-                    <div className="space-y-3 pt-1.5">
-                      {draftState.sudahBayarDiLokasiLain && (
-                        <div className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900">
-                          <p className="font-semibold flex items-center gap-1.5">
-                            <span>⚠️</span> Sudah Terpotong di Lokasi Lain
-                          </p>
-                          <p className="text-[11px] mt-1 text-amber-800">
-                            Cicilan periode ini sudah dipotong di{" "}
-                            <span className="font-bold">{draftState.infoCicilanLain?.lokasi || "lokasi sebelumnya"}</span>
-                            {draftState.infoCicilanLain?.jumlahDipotong
-                              ? ` (${formatCurrency(draftState.infoCicilanLain.jumlahDipotong)})`
-                              : ""}
-                            . Potongan cicilan di lokasi ini otomatis dilewati (skip) agar saldo tidak terpotong ganda.
-                          </p>
-                        </div>
-                      )}
-
-                      <div className="flex items-start gap-2">
-                        <Checkbox
-                          id="bayarMingguIni"
-                          disabled={!canEditSalary || piutangKonflik}
-                          checked={bayarMingguIni}
-                          onCheckedChange={(checked) =>
-                            setDraftState((prev) => ({
-                              ...prev,
-                              bayarMingguIni: Boolean(checked),
-                              nominalCicilan: Boolean(checked) ? prev.nominalCicilan : null,
-                            }))
-                          }
-                        />
-                        <div className="grid gap-0.5 leading-none">
-                          <label
-                            htmlFor="bayarMingguIni"
-                            className="text-xs font-semibold text-zinc-900 cursor-pointer"
-                          >
-                            Bayar Minggu Ini
-                          </label>
-                          <p className="text-[10px] text-zinc-500 font-normal">
-                            {bayarMingguIni
-                              ? "Cicilan periode ini dipotong dari gaji seperti biasa."
-                              : "Skip cicilan minggu ini. Saldo tidak berkurang dan tidak ada potongan Pinjaman di slip."}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="grid gap-1">
-                        <label
-                          htmlFor="nominalCicilanOverride"
-                          className="text-xs font-semibold text-zinc-700"
-                        >
-                          Nominal Cicilan Minggu Ini
-                        </label>
-                        <Input
-                          id="nominalCicilanOverride"
-                          disabled={!canEditSalary || !bayarMingguIni || piutangKonflik}
-                          type="text"
-                          inputMode="numeric"
-                          autoComplete="off"
-                          onWheel={(e) => e.currentTarget.blur()}
-                          value={
-                            nominalCicilanEfektif > 0
-                              ? nominalCicilanEfektif.toLocaleString("id-ID")
-                              : ""
-                          }
-                          onChange={(e) => {
-                            const digits = e.target.value.replace(/\D/g, "");
-                            if (digits === "") {
-                              setDraftState((prev) => ({ ...prev, nominalCicilan: null }));
-                              return;
-                            }
-                            setDraftState((prev) => ({
-                              ...prev,
-                              nominalCicilan: Math.min(Math.max(0, Number(digits)), sisaSaldoPiutang),
-                            }));
-                          }}
-                        />
-                        <p className="text-[10px] text-zinc-500">
-                          Default {formatCurrency(nominalCicilanDefault)}. Maksimal sisa saldo{" "}
-                          {formatCurrency(sisaSaldoPiutang)} — otomatis di-clamp.
-                        </p>
-                      </div>
-
-                      <div className="flex items-start gap-2">
-                        <Checkbox
-                          id="pakaiUangPribadi"
-                          disabled={!canEditSalary || !bayarMingguIni || piutangKonflik}
-                          checked={pakaiUangPribadi}
-                          onCheckedChange={(checked) =>
-                            setDraftState((prev) => ({
-                              ...prev,
-                              pakaiUangPribadi: Boolean(checked),
-                            }))
-                          }
-                        />
-                        <div className="grid gap-0.5 leading-none">
-                          <label
-                            htmlFor="pakaiUangPribadi"
-                            className="text-xs font-semibold text-zinc-900 cursor-pointer"
-                          >
-                            Pakai Uang Pribadi
-                          </label>
-                          <p className="text-[10px] text-zinc-500 font-normal">
-                            {!bayarMingguIni
-                              ? "Tidak relevan — cicilan minggu ini di-skip."
-                              : pakaiUangPribadi
-                                ? "Cicilan dibayar tunai. Tidak mengurangi take-home pay slip gaji ini."
-                                : "Cicilan otomatis dipotong dan mengurangi take-home pay slip gaji."}
-                          </p>
-                        </div>
-                      </div>
+                    <div className="border border-[var(--line)] bg-[var(--sunken)] p-3">
+                      <p className="text-[14px] text-[var(--ink2)]">
+                        Cicilan / Minggu
+                      </p>
+                      <p className="mt-1 text-[16px] font-bold tabular-nums text-[var(--ink)]">
+                        {formatCurrency(piutangInfo.jumlahCicilan)}
+                      </p>
                     </div>
                   </div>
-                ) : (
-                  <div className="text-xs text-zinc-500 py-2">
-                    Karyawan tidak memiliki pinjaman aktif terdaftar di sistem.
-                  </div>
-                )}
-              </CardContent>
-            </Card>
 
-            <Card>
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base flex items-center justify-between">
-                  <span>Pembulatan Gaji (Take-Home Pay)</span>
-                  {calcLive.gajiBersih !== calcLive.gajiBersihSebelumBulat && (
-                    <Badge variant="outline" className="text-xs font-normal border-amber-300 bg-amber-50 text-amber-900">
-                      dibulatkan dari {formatCurrency(calcLive.gajiBersihSebelumBulat)}
-                    </Badge>
-                  )}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
-                  <div>
-                    <label className="text-xs font-semibold text-zinc-700 block mb-1">
-                      Nominal Pembulatan Gaji
-                    </label>
-                    <Input
-                      type="text"
-                      inputMode="numeric"
-                      disabled={!canEditSalary}
-                      placeholder={calcLive.gajiBersihSebelumBulat.toString()}
-                      value={
-                        draftState.manualGajiBersih != null
-                          ? draftState.manualGajiBersih.toLocaleString("id-ID")
-                          : ""
-                      }
-                      onChange={(e) => {
-                        const digits = e.target.value.replace(/\D/g, "");
-                        if (digits === "") {
-                          setDraftState((prev) => ({ ...prev, manualGajiBersih: null }));
-                        } else {
-                          setDraftState((prev) => ({ ...prev, manualGajiBersih: Number(digits) }));
-                        }
-                      }}
-                    />
-                    <p className="text-[10px] text-muted-foreground mt-1">
-                      Gaji sebelum pembulatan: {formatCurrency(calcLive.gajiBersihSebelumBulat)}
-                    </p>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={!canEditSalary}
-                      className="text-xs h-9 bg-zinc-50 border-zinc-300 hover:bg-zinc-100"
-                      onClick={() => {
-                        const autoRound = roundUpToHundred(calcLive.gajiBersihSebelumBulat);
-                        setDraftState((prev) => ({ ...prev, manualGajiBersih: autoRound }));
-                      }}
-                    >
-                      Bulatkan ke 100 ({formatCurrency(roundUpToHundred(calcLive.gajiBersihSebelumBulat))})
-                    </Button>
-                    {draftState.manualGajiBersih != null && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        disabled={!canEditSalary}
-                        className="text-xs h-9 text-red-600 hover:text-red-700 hover:bg-red-50"
-                        onClick={() => {
-                          setDraftState((prev) => ({ ...prev, manualGajiBersih: null }));
-                        }}
-                      >
-                        Reset
-                      </Button>
+                  <div className="space-y-3 pt-1">
+                    {draftState.sudahBayarDiLokasiLain && (
+                      <div className="border-l-2 border-l-[var(--warn)] bg-[var(--sunken)] px-4 py-3 text-[14px] text-[var(--ink)]">
+                        <p className="font-medium">
+                          Sudah Terpotong di Lokasi Lain
+                        </p>
+                        <p className="mt-1 text-[var(--ink2)]">
+                          Cicilan periode ini sudah dipotong di{" "}
+                          <strong className="font-medium text-[var(--ink)]">
+                            {draftState.infoCicilanLain?.lokasi ||
+                              "lokasi sebelumnya"}
+                          </strong>
+                          {draftState.infoCicilanLain?.jumlahDipotong
+                            ? ` (${formatCurrency(
+                                draftState.infoCicilanLain.jumlahDipotong
+                              )})`
+                            : ""}
+                          . Potongan cicilan di lokasi ini otomatis dilewati (skip)
+                          agar saldo tidak terpotong ganda.
+                        </p>
+                      </div>
                     )}
+
+                    <label htmlFor="bayarMingguIni" className="hrd-check">
+                      <Checkbox
+                        id="bayarMingguIni"
+                        disabled={!canEditSalary || piutangKonflik}
+                        checked={bayarMingguIni}
+                        onCheckedChange={(checked) =>
+                          setDraftState((prev) => ({
+                            ...prev,
+                            bayarMingguIni: Boolean(checked),
+                            nominalCicilan: Boolean(checked)
+                              ? prev.nominalCicilan
+                              : null,
+                          }))
+                        }
+                      />
+                      <span>
+                        <strong className="font-medium text-[var(--ink)]">
+                          Bayar Minggu Ini
+                        </strong>{" "}
+                        —{" "}
+                        <span className="text-[var(--ink2)]">
+                          {bayarMingguIni
+                            ? "Cicilan periode ini dipotong dari gaji seperti biasa."
+                            : "Skip cicilan minggu ini. Saldo tidak berkurang dan tidak ada potongan Pinjaman di slip."}
+                        </span>
+                      </span>
+                    </label>
+
+                    <div className="hrd-field">
+                      <label htmlFor="nominalCicilanOverride">
+                        Nominal Cicilan Minggu Ini
+                      </label>
+                      <Input
+                        id="nominalCicilanOverride"
+                        disabled={
+                          !canEditSalary || !bayarMingguIni || piutangKonflik
+                        }
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        onWheel={(e) => e.currentTarget.blur()}
+                        value={
+                          nominalCicilanEfektif > 0
+                            ? nominalCicilanEfektif.toLocaleString("id-ID")
+                            : ""
+                        }
+                        onChange={(e) => {
+                          const digits = e.target.value.replace(/\D/g, "");
+                          if (digits === "") {
+                            setDraftState((prev) => ({
+                              ...prev,
+                              nominalCicilan: null,
+                            }));
+                            return;
+                          }
+                          setDraftState((prev) => ({
+                            ...prev,
+                            nominalCicilan: Math.min(
+                              Math.max(0, Number(digits)),
+                              sisaSaldoPiutang
+                            ),
+                          }));
+                        }}
+                      />
+                      <span className="hrd-hint">
+                        Default {formatCurrency(nominalCicilanDefault)}. Maksimal
+                        sisa saldo {formatCurrency(sisaSaldoPiutang)} — otomatis
+                        di-clamp.
+                      </span>
+                    </div>
+
+                    <label htmlFor="pakaiUangPribadi" className="hrd-check">
+                      <Checkbox
+                        id="pakaiUangPribadi"
+                        disabled={
+                          !canEditSalary || !bayarMingguIni || piutangKonflik
+                        }
+                        checked={pakaiUangPribadi}
+                        onCheckedChange={(checked) =>
+                          setDraftState((prev) => ({
+                            ...prev,
+                            pakaiUangPribadi: Boolean(checked),
+                          }))
+                        }
+                      />
+                      <span>
+                        <strong className="font-medium text-[var(--ink)]">
+                          Pakai Uang Pribadi
+                        </strong>{" "}
+                        —{" "}
+                        <span className="text-[var(--ink2)]">
+                          {!bayarMingguIni
+                            ? "Tidak relevan — cicilan minggu ini di-skip."
+                            : pakaiUangPribadi
+                              ? "Cicilan dibayar tunai. Tidak mengurangi take-home pay slip gaji ini."
+                              : "Cicilan otomatis dipotong dan mengurangi take-home pay slip gaji."}
+                        </span>
+                      </span>
+                    </label>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+              ) : (
+                <p className="text-[14px] text-[var(--ink2)]">
+                  Karyawan tidak memiliki pinjaman aktif terdaftar di sistem.
+                </p>
+              )}
+            </div>
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">
-                  Preview Slip Live
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-1 text-sm">
-                <div className="flex justify-between">
-                  <span>Gaji Pokok</span>
-                  <span>
-                    {formatCurrency(selectedSnapshot.gajiPokok)}
+            <div className="border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-[14px] font-medium text-[var(--ink)]">
+                  Pembulatan Gaji (Take-Home Pay)
+                </p>
+                {calcLive.gajiBersih !== calcLive.gajiBersihSebelumBulat && (
+                  <Tag className="border-[var(--warn)] text-[var(--warn)]">
+                    dibulatkan dari{" "}
+                    {formatCurrency(calcLive.gajiBersihSebelumBulat)}
+                  </Tag>
+                )}
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-end">
+                <div className="hrd-field">
+                  <label>Nominal Pembulatan Gaji</label>
+                  <Input
+                    type="text"
+                    inputMode="numeric"
+                    disabled={!canEditSalary}
+                    placeholder={calcLive.gajiBersihSebelumBulat.toString()}
+                    value={
+                      draftState.manualGajiBersih != null
+                        ? draftState.manualGajiBersih.toLocaleString("id-ID")
+                        : ""
+                    }
+                    onChange={(e) => {
+                      const digits = e.target.value.replace(/\D/g, "");
+                      if (digits === "") {
+                        setDraftState((prev) => ({
+                          ...prev,
+                          manualGajiBersih: null,
+                        }));
+                      } else {
+                        setDraftState((prev) => ({
+                          ...prev,
+                          manualGajiBersih: Number(digits),
+                        }));
+                      }
+                    }}
+                  />
+                  <span className="hrd-hint">
+                    Gaji sebelum pembulatan:{" "}
+                    {formatCurrency(calcLive.gajiBersihSebelumBulat)}
                   </span>
                 </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={!canEditSalary}
+                    className="hrd-btn sm"
+                    onClick={() => {
+                      const autoRound = roundUpToHundred(
+                        calcLive.gajiBersihSebelumBulat
+                      );
+                      setDraftState((prev) => ({
+                        ...prev,
+                        manualGajiBersih: autoRound,
+                      }));
+                    }}
+                  >
+                    Bulatkan ke 100 (
+                    {formatCurrency(
+                      roundUpToHundred(calcLive.gajiBersihSebelumBulat)
+                    )}
+                    )
+                  </button>
+                  {draftState.manualGajiBersih != null && (
+                    <button
+                      type="button"
+                      disabled={!canEditSalary}
+                      className="hrd-btn sm danger"
+                      onClick={() => {
+                        setDraftState((prev) => ({
+                          ...prev,
+                          manualGajiBersih: null,
+                        }));
+                      }}
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="border border-[var(--line)] bg-[var(--sunken)] p-4 text-[14px]">
+              <p className="font-medium text-[var(--ink)]">Preview Slip Live</p>
+              <div className="mt-2 space-y-1.5 tabular-nums">
                 <div className="flex justify-between">
-                  <span>Total Bonus</span>
-                  <span>
+                  <span className="text-[var(--ink2)]">Gaji Pokok</span>
+                  <span>{formatCurrency(selectedSnapshot.gajiPokok)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[var(--ink2)]">Total Bonus</span>
+                  <span className="text-[var(--ok)]">
                     {formatCurrency(calcLive.totalBonus)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Total Potongan</span>
-                  <span>
+                  <span className="text-[var(--ink2)]">Total Potongan</span>
+                  <span className="text-[var(--danger)]">
                     {formatCurrency(calcLive.totalPotongan)}
                   </span>
                 </div>
-                <div className="flex justify-between border-t pt-2 font-semibold">
+                <div className="flex justify-between border-t border-[var(--line)] pt-2 font-bold text-[var(--ink)]">
                   <span>Gaji Bersih</span>
-                  <span>
-                    {formatCurrency(calcLive.gajiBersih)}
-                  </span>
+                  <span>{formatCurrency(calcLive.gajiBersih)}</span>
                 </div>
                 {liveSisaPiutang !== undefined &&
                   liveSisaPiutang !== null &&
                   liveSisaPiutang >= 0 && (
-                    <div className="flex justify-between border-t pt-2 text-muted-foreground">
+                    <div className="flex justify-between border-t border-[var(--line)] pt-2 text-[var(--ink2)]">
                       <span>Sisa Piutang</span>
-                      <span>
-                        {formatCurrency(liveSisaPiutang)}
-                      </span>
+                      <span>{formatCurrency(liveSisaPiutang)}</span>
                     </div>
                   )}
-              </CardContent>
-            </Card>
+              </div>
+            </div>
           </div>
         ) : null}
 
-        <DialogFooter className="pt-4 border-t sm:justify-between items-center">
-          <Button variant="ghost" onClick={() => setDialogOpen(false)}>
+        <DialogFooter className="border-t border-[var(--line)] pt-4 sm:justify-between">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setDialogOpen(false)}
+          >
             Batal
           </Button>
           <Button
+            type="button"
             onClick={handleSave}
             disabled={submitting || !canEditSalary}
-            className="gap-2 w-full sm:w-auto"
           >
-            {submitting ? (
-              <>
-                <div className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />{" "}
-                Menyimpan...
-              </>
-            ) : (
-              <>
-                <Save className="w-4 h-4" /> Simpan Perubahan
-              </>
-            )}
+            {submitting ? "Menyimpan..." : "Simpan Perubahan"}
           </Button>
         </DialogFooter>
 

@@ -2,16 +2,7 @@
 
 import React, { useState, useRef, useEffect } from "react";
 import { useRouter, useParams } from "next/navigation";
-import { Button } from "@/components/ui/form/button";
 import { Input } from "@/components/ui/form/input";
-import { Label } from "@/components/ui/form/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
 import {
   Select,
   SelectContent,
@@ -19,13 +10,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/form/select";
-import { Alert, AlertDescription } from "@/components/ui/feedback/alert";
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/display/avatar";
-import { Upload, X, Crop, RotateCcw, Check, ArrowLeft } from "lucide-react";
 import { employeeAPI } from "@/lib/api";
 import { NAMA_PT } from "@/lib/constants/perusahaan";
 import ReactCrop, {
@@ -36,6 +20,14 @@ import ReactCrop, {
 } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 import { divisiAPI, MasterDivisiItem } from "@/lib/api/divisi";
+import {
+  PageHeader,
+  BentoGrid,
+  BentoTile,
+  StickyActionBar,
+  ErrorBanner,
+  LoadingSkeleton,
+} from "@/components/ui/hrd";
 
 const statusOptions = [
   { label: "Aktif", value: "AKTIF" },
@@ -423,81 +415,47 @@ export default function EditEmployeePage() {
   };
 
   if (isLoadingData) {
-    return (
-      <div className="flex flex-1 flex-col gap-4 p-4">
-        <div className="flex justify-center items-center h-64">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-zinc-900"></div>
-        </div>
-      </div>
-    );
+    return <LoadingSkeleton variant="detail" />;
   }
 
   if (!employeeData) {
     return (
-      <div className="flex flex-1 flex-col gap-4 p-4">
-        <Alert variant="destructive">
-          <AlertDescription>Karyawan tidak ditemukan</AlertDescription>
-        </Alert>
-      </div>
+      <ErrorBanner
+        message="Karyawan tidak ditemukan"
+        onRetry={() => router.back()}
+        retryLabel="Kembali"
+      />
     );
   }
 
-  const isStaffSelected = isStaffDepartment(selectedDepartment);
-
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4">
-      <div className="flex items-center gap-4 mb-4">
-        <Button variant="outline" size="sm" onClick={() => router.back()}>
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          Kembali
-        </Button>
-        <h1 className="text-3xl font-bold tracking-tight">
-          Edit Data Karyawan
-        </h1>
-      </div>
+    <div>
+      <PageHeader
+        backHref={`/dashboard/employees/${employeeData.id}`}
+        backLabel="Kembali ke detail karyawan"
+        title="Edit Data Karyawan"
+        description="Perbarui identitas, divisi, sistem penggajian, dan foto profil"
+      />
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit}>
         {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+          <div className="mb-3.5">
+            <ErrorBanner message={error} />
+          </div>
         )}
         {success && (
-          <Alert className="border-zinc-200 bg-zinc-50">
-            <AlertDescription className="text-zinc-900">
-              {success}
-            </AlertDescription>
-          </Alert>
+          <div className="hrd-tile mb-3.5 border-[var(--ok)] text-[var(--ok)] text-[14px]">
+            {success}
+          </div>
         )}
 
-        {/* Crop Modal */}
         {showCrop && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold">Crop Foto Profil</h3>
-                <div className="flex space-x-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleCancelCrop}
-                  >
-                    <RotateCcw className="h-4 w-4 mr-2" />
-                    Batal
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={handleCropComplete}
-                    disabled={!completedCrop}
-                  >
-                    <Check className="h-4 w-4 mr-2" />
-                    Selesai
-                  </Button>
-                </div>
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+            <section className="hrd-tile w-[min(640px,100%)]">
+              <div className="hrd-tile-top">
+                <h2>Crop foto profil</h2>
               </div>
-              <div className="max-h-96 overflow-auto">
+              <div className="max-h-96 overflow-auto rounded-lg border border-[var(--line)] bg-[var(--sunken)] p-2">
                 <ReactCrop
                   crop={crop}
                   onChange={(_, percentCrop) => setCrop(percentCrop)}
@@ -506,6 +464,7 @@ export default function EditEmployeePage() {
                   minWidth={MIN_DIMENSION}
                   minHeight={MIN_DIMENSION}
                 >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     ref={imgRef}
                     alt="Crop me"
@@ -515,78 +474,76 @@ export default function EditEmployeePage() {
                   />
                 </ReactCrop>
               </div>
-              <p className="text-sm text-zinc-600 mt-2">
-                Drag untuk mengatur area crop. Foto akan dipotong menjadi bentuk
-                persegi.
+              <p className="hrd-hint mt-2 mb-0">
+                Seret untuk mengatur area crop. Foto akan dipotong menjadi bentuk persegi.
               </p>
-            </div>
+              <div className="hrd-form-foot">
+                <button
+                  type="button"
+                  className="hrd-btn"
+                  onClick={handleCancelCrop}
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  className="hrd-btn primary"
+                  onClick={handleCropComplete}
+                  disabled={!completedCrop}
+                >
+                  Selesai
+                </button>
+              </div>
+            </section>
           </div>
         )}
 
-        {/* Foto Upload Section */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Foto Profil</CardTitle>
-            <CardDescription>
-              Upload foto profil karyawan (opsional) - Foto akan di-crop menjadi
-              persegi
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center space-x-4">
-              <div className="flex-shrink-0">
-                <Avatar className="h-24 w-24">
-                  <AvatarImage
-                    src={previewUrl || currentFotoUrl || "/placeholder.svg"}
+        <BentoGrid>
+          <BentoTile
+            span={12}
+            title="Foto profil"
+            subtitle="Upload foto profil karyawan (opsional) — foto akan di-crop persegi"
+          >
+            <div className="flex flex-wrap items-center gap-4">
+              <span className="hrd-avatar lg">
+                {previewUrl || currentFotoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={previewUrl || currentFotoUrl || ""}
                     alt="Preview"
-                    onError={(e) => {
-                      const target = e.target as HTMLImageElement;
-                      target.src = "/placeholder.svg";
-                    }}
+                    className="h-full w-full object-cover"
                   />
-                  <AvatarFallback className="text-lg">
-                    {previewUrl || currentFotoUrl ? "Foto" : "Upload"}
-                  </AvatarFallback>
-                </Avatar>
-              </div>
-              <div className="flex-1">
+                ) : (
+                  "Foto"
+                )}
+              </span>
+              <div className="flex flex-col gap-2">
                 {!selectedFile ? (
-                  <div className="flex items-center space-x-2">
-                    <Button
+                  <div className="flex flex-wrap items-center gap-3">
+                    <button
                       type="button"
-                      variant="outline"
-                      onClick={() =>
-                        document.getElementById("foto-upload")?.click()
-                      }
+                      className="hrd-btn"
+                      onClick={() => document.getElementById("foto-upload")?.click()}
                     >
-                      <Crop className="h-4 w-4 mr-2" />
-                      {currentFotoUrl ? "Ganti Foto" : "Pilih & Crop Foto"}
-                    </Button>
-                    <span className="text-sm text-zinc-500">
-                      JPG, PNG, GIF (max 10MB) - Akan di-crop menjadi persegi
+                      {currentFotoUrl ? "Ganti foto" : "Pilih & crop foto"}
+                    </button>
+                    <span className="hrd-hint">
+                      JPG, PNG, GIF (maks 10MB) — di-crop persegi
                     </span>
                   </div>
                 ) : (
-                  <div className="space-y-2">
-                    <div className="flex items-center space-x-2">
-                      <span className="text-sm font-medium">
-                        {selectedFile.name}
-                      </span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={removeFile}
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </div>
-                    <p className="text-xs text-zinc-500">
-                      {(selectedFile.size / 1024 / 1024).toFixed(2)} MB
-                    </p>
-                    <p className="text-xs text-zinc-700">
-                      ✓ Foto sudah di-crop menjadi persegi
-                    </p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className="text-[14px] font-medium">
+                      {selectedFile.name} (
+                      {(selectedFile.size / 1024 / 1024).toFixed(2)} MB)
+                    </span>
+                    <button
+                      type="button"
+                      className="hrd-btn sm danger"
+                      onClick={removeFile}
+                    >
+                      Batal pilih
+                    </button>
                   </div>
                 )}
                 <input
@@ -598,26 +555,16 @@ export default function EditEmployeePage() {
                 />
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </BentoTile>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Data Karyawan</CardTitle>
-            <CardDescription>
-              Edit data sesuai dengan identitas karyawan
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {/* Bagian Wajib */}
-            <div className="mb-2">
-              <h2 className="text-lg font-semibold mb-2 text-red-700">
-                Data Wajib
-              </h2>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="nik">NIK *</Label>
+          <BentoTile
+            span={12}
+            title="Data wajib"
+            subtitle="Edit data sesuai dengan identitas dan ketentuan penggajian karyawan"
+          >
+            <div className="hrd-form">
+              <div className="hrd-field">
+                <label htmlFor="nik">NIK *</label>
                 <Input
                   id="nik"
                   name="nik"
@@ -625,8 +572,8 @@ export default function EditEmployeePage() {
                   defaultValue={employeeData.nik || ""}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="namaLengkap">Nama Lengkap *</Label>
+              <div className="hrd-field">
+                <label htmlFor="namaLengkap">Nama lengkap *</label>
                 <Input
                   id="namaLengkap"
                   name="namaLengkap"
@@ -634,8 +581,8 @@ export default function EditEmployeePage() {
                   defaultValue={employeeData.namaLengkap || ""}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="departemen">Divisi *</Label>
+              <div className="hrd-field">
+                <label htmlFor="departemen">Divisi *</label>
                 <Select
                   name="departemen"
                   required
@@ -659,8 +606,8 @@ export default function EditEmployeePage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="tipePenggajian">Sistem Penggajian *</Label>
+              <div className="hrd-field">
+                <label htmlFor="tipePenggajian">Sistem penggajian *</label>
                 <Select
                   name="tipePenggajian"
                   required
@@ -671,18 +618,22 @@ export default function EditEmployeePage() {
                     <SelectValue placeholder="Pilih sistem penggajian" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="BULANAN">Bulanan (Alur Staff / Bulanan)</SelectItem>
-                    <SelectItem value="HARIAN">Harian (Alur Non-Staff / Mingguan)</SelectItem>
+                    <SelectItem value="BULANAN">
+                      Bulanan (Alur Staff / Bulanan)
+                    </SelectItem>
+                    <SelectItem value="HARIAN">
+                      Harian (Alur Non-Staff / Mingguan)
+                    </SelectItem>
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-zinc-500">
+                <span className="hrd-hint">
                   {tipeGaji === "BULANAN"
                     ? "Karyawan masuk alur Gaji Staff Bulanan (walau divisi non-staff)."
                     : "Karyawan masuk alur Non-Staff mingguan berdasar hari kerja."}
-                </p>
+                </span>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="lokasiDefault">Lokasi PT *</Label>
+              <div className="hrd-field">
+                <label htmlFor="lokasiDefault">Lokasi PT *</label>
                 <Select
                   name="lokasiDefault"
                   required
@@ -699,12 +650,12 @@ export default function EditEmployeePage() {
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-zinc-500">
+                <span className="hrd-hint">
                   Lokasi asal karyawan sesuai PKB. Bisa berbeda saat absensi jika dipindahtugaskan.
-                </p>
+                </span>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="roleKaryawan">Role Karyawan *</Label>
+              <div className="hrd-field">
+                <label htmlFor="roleKaryawan">Role karyawan *</label>
                 <Select
                   name="roleKaryawan"
                   required
@@ -722,8 +673,8 @@ export default function EditEmployeePage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="tanggalMasuk">Tanggal Masuk *</Label>
+              <div className="hrd-field">
+                <label htmlFor="tanggalMasuk">Tanggal masuk *</label>
                 <Input
                   id="tanggalMasuk"
                   name="tanggalMasuk"
@@ -736,8 +687,12 @@ export default function EditEmployeePage() {
                   }
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="gajiPerHari">{tipeGaji === "BULANAN" ? "Gaji Pokok Per Bulan *" : "Gaji / Upah Per Hari *"}</Label>
+              <div className="hrd-field">
+                <label htmlFor="gajiPerHari">
+                  {tipeGaji === "BULANAN"
+                    ? "Gaji pokok per bulan *"
+                    : "Gaji / upah per hari *"}
+                </label>
                 <Input
                   id="gajiPerHari"
                   name="gajiPerHari"
@@ -745,15 +700,19 @@ export default function EditEmployeePage() {
                   required
                   value={salaryInput}
                   onChange={(e) => setSalaryInput(e.target.value)}
-                  placeholder={tipeGaji === "BULANAN" ? "Contoh: 3500000" : "Contoh: 120000"}
+                  placeholder={
+                    tipeGaji === "BULANAN" ? "Contoh: 3500000" : "Contoh: 120000"
+                  }
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="statusKaryawan">Status Karyawan *</Label>
+              <div className="hrd-field">
+                <label htmlFor="statusKaryawan">Status karyawan *</label>
                 <Select
                   name="statusKaryawan"
                   required
-                  defaultValue={normalizeEmploymentStatusForForm(employeeData.statusKaryawan)}
+                  defaultValue={normalizeEmploymentStatusForForm(
+                    employeeData.statusKaryawan
+                  )}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Pilih status" />
@@ -767,8 +726,8 @@ export default function EditEmployeePage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2 md:col-span-2">
-                <Label htmlFor="alamat">Alamat *</Label>
+              <div className="hrd-field full">
+                <label htmlFor="alamat">Alamat *</label>
                 <Input
                   id="alamat"
                   name="alamat"
@@ -777,23 +736,24 @@ export default function EditEmployeePage() {
                 />
               </div>
             </div>
-            {/* Bagian Opsional */}
-            <div className="mt-6 mb-2">
-              <h2 className="text-lg font-semibold mb-2 text-zinc-800">
-                Data Opsional
-              </h2>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="noHp">Nomor HP</Label>
+          </BentoTile>
+
+          <BentoTile
+            span={12}
+            title="Data opsional"
+            subtitle="Informasi kontak, dokumen, dan kontrak kerja"
+          >
+            <div className="hrd-form">
+              <div className="hrd-field">
+                <label htmlFor="noHp">Nomor HP</label>
                 <Input
                   id="noHp"
                   name="noHp"
                   defaultValue={employeeData.noHp || ""}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+              <div className="hrd-field">
+                <label htmlFor="email">Email</label>
                 <Input
                   id="email"
                   name="email"
@@ -801,16 +761,16 @@ export default function EditEmployeePage() {
                   defaultValue={employeeData.email || ""}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="tempatLahir">Tempat Lahir</Label>
+              <div className="hrd-field">
+                <label htmlFor="tempatLahir">Tempat lahir</label>
                 <Input
                   id="tempatLahir"
                   name="tempatLahir"
                   defaultValue={employeeData.tempatLahir || ""}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="tanggalLahir">Tanggal Lahir</Label>
+              <div className="hrd-field">
+                <label htmlFor="tanggalLahir">Tanggal lahir</label>
                 <Input
                   id="tanggalLahir"
                   name="tanggalLahir"
@@ -822,11 +782,14 @@ export default function EditEmployeePage() {
                   }
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="jenisKelamin">Jenis Kelamin</Label>
+              <div className="hrd-field">
+                <label htmlFor="jenisKelamin">Jenis kelamin</label>
                 <Select
                   name="jenisKelamin"
-                  defaultValue={normalizeOptionValue(employeeData.jenisKelamin, genderOptions)}
+                  defaultValue={normalizeOptionValue(
+                    employeeData.jenisKelamin,
+                    genderOptions
+                  )}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Pilih jenis kelamin" />
@@ -840,45 +803,46 @@ export default function EditEmployeePage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="noKtp">No KTP</Label>
+              <div className="hrd-field">
+                <label htmlFor="noKtp">No KTP</label>
                 <Input
                   id="noKtp"
                   name="noKtp"
                   defaultValue={employeeData.noKtp || ""}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="npwp">NPWP</Label>
+              <div className="hrd-field">
+                <label htmlFor="npwp">NPWP</label>
                 <Input
                   id="npwp"
                   name="npwp"
                   defaultValue={employeeData.npwp || ""}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="bpjsKesehatan">BPJS Kesehatan</Label>
+              <div className="hrd-field">
+                <label htmlFor="bpjsKesehatan">BPJS Kesehatan</label>
                 <Input
                   id="bpjsKesehatan"
                   name="bpjsKesehatan"
                   defaultValue={employeeData.bpjsKesehatan || ""}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="bpjsKetenagakerjaan">
-                  BPJS Ketenagakerjaan
-                </Label>
+              <div className="hrd-field">
+                <label htmlFor="bpjsKetenagakerjaan">BPJS Ketenagakerjaan</label>
                 <Input
                   id="bpjsKetenagakerjaan"
                   name="bpjsKetenagakerjaan"
                   defaultValue={employeeData.bpjsKetenagakerjaan || ""}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="statusPernikahan">Status Pernikahan</Label>
+              <div className="hrd-field">
+                <label htmlFor="statusPernikahan">Status pernikahan</label>
                 <Select
                   name="statusPernikahan"
-                  defaultValue={normalizeOptionValue(employeeData.statusPernikahan, maritalStatusOptions)}
+                  defaultValue={normalizeOptionValue(
+                    employeeData.statusPernikahan,
+                    maritalStatusOptions
+                  )}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Pilih status pernikahan" />
@@ -892,8 +856,8 @@ export default function EditEmployeePage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="jumlahTanggungan">Jumlah Tanggungan</Label>
+              <div className="hrd-field">
+                <label htmlFor="jumlahTanggungan">Jumlah tanggungan</label>
                 <Input
                   id="jumlahTanggungan"
                   name="jumlahTanggungan"
@@ -901,8 +865,8 @@ export default function EditEmployeePage() {
                   defaultValue={employeeData.jumlahTanggungan || ""}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="tanggalKontrak">Tanggal Kontrak</Label>
+              <div className="hrd-field">
+                <label htmlFor="tanggalKontrak">Tanggal kontrak</label>
                 <Input
                   id="tanggalKontrak"
                   name="tanggalKontrak"
@@ -914,8 +878,8 @@ export default function EditEmployeePage() {
                   }
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="batasKontrak">Batas Kontrak</Label>
+              <div className="hrd-field">
+                <label htmlFor="batasKontrak">Batas kontrak</label>
                 <Input
                   id="batasKontrak"
                   name="batasKontrak"
@@ -927,11 +891,14 @@ export default function EditEmployeePage() {
                   }
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="pendidikanTerakhir">Pendidikan Terakhir</Label>
+              <div className="hrd-field">
+                <label htmlFor="pendidikanTerakhir">Pendidikan terakhir</label>
                 <Select
                   name="pendidikanTerakhir"
-                  defaultValue={normalizeOptionValue(employeeData.pendidikanTerakhir, educationOptions)}
+                  defaultValue={normalizeOptionValue(
+                    employeeData.pendidikanTerakhir,
+                    educationOptions
+                  )}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Pilih pendidikan terakhir" />
@@ -945,24 +912,24 @@ export default function EditEmployeePage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="atasanLangsung">Atasan Langsung</Label>
+              <div className="hrd-field">
+                <label htmlFor="atasanLangsung">Atasan langsung</label>
                 <Input
                   id="atasanLangsung"
                   name="atasanLangsung"
                   defaultValue={employeeData.atasanLangsung || ""}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="lokasiKerja">Lokasi Kerja</Label>
+              <div className="hrd-field">
+                <label htmlFor="lokasiKerja">Lokasi kerja</label>
                 <Input
                   id="lokasiKerja"
                   name="lokasiKerja"
                   defaultValue={employeeData.lokasiKerja || ""}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="tanggalKeluar">Tanggal Keluar</Label>
+              <div className="hrd-field">
+                <label htmlFor="tanggalKeluar">Tanggal keluar</label>
                 <Input
                   id="tanggalKeluar"
                   name="tanggalKeluar"
@@ -975,27 +942,30 @@ export default function EditEmployeePage() {
                 />
               </div>
             </div>
+          </BentoTile>
 
-            {/* Kontak Darurat Section */}
-            <div className="mt-6 mb-2">
-              <h2 className="text-lg font-semibold mb-2 text-zinc-700">
-                Kontak Darurat
-              </h2>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="namaKontakDarurat">Nama Kontak Darurat</Label>
+          <BentoTile
+            span={12}
+            title="Kontak darurat"
+            subtitle="Pihak yang dapat dihubungi dalam keadaan darurat"
+          >
+            <div className="hrd-form">
+              <div className="hrd-field">
+                <label htmlFor="namaKontakDarurat">Nama kontak darurat</label>
                 <Input
                   id="namaKontakDarurat"
                   name="namaKontakDarurat"
                   defaultValue={employeeData.namaKontakDarurat || ""}
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="hubunganKontakDarurat">Hubungan</Label>
+              <div className="hrd-field">
+                <label htmlFor="hubunganKontakDarurat">Hubungan</label>
                 <Select
                   name="hubunganKontakDarurat"
-                  defaultValue={normalizeOptionValue(employeeData.hubunganKontakDarurat, emergencyRelationOptions)}
+                  defaultValue={normalizeOptionValue(
+                    employeeData.hubunganKontakDarurat,
+                    emergencyRelationOptions
+                  )}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Pilih hubungan" />
@@ -1009,8 +979,8 @@ export default function EditEmployeePage() {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="noTeleponKontakDarurat">Nomor Telepon</Label>
+              <div className="hrd-field">
+                <label htmlFor="noTeleponKontakDarurat">Nomor telepon</label>
                 <Input
                   id="noTeleponKontakDarurat"
                   name="noTeleponKontakDarurat"
@@ -1018,23 +988,25 @@ export default function EditEmployeePage() {
                 />
               </div>
             </div>
-          </CardContent>
-        </Card>
-        <div className="flex justify-end gap-4">
-          <Button type="button" variant="outline" onClick={() => router.back()}>
+          </BentoTile>
+        </BentoGrid>
+
+        <StickyActionBar>
+          <button
+            type="button"
+            className="hrd-btn"
+            onClick={() => router.back()}
+          >
             Batal
-          </Button>
-          <Button type="submit" disabled={isLoading}>
-            {isLoading ? (
-              <>
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
-                Menyimpan...
-              </>
-            ) : (
-              <>Simpan Perubahan</>
-            )}
-          </Button>
-        </div>
+          </button>
+          <button
+            type="submit"
+            className="hrd-btn primary"
+            disabled={isLoading}
+          >
+            {isLoading ? "Menyimpan..." : "Simpan perubahan"}
+          </button>
+        </StickyActionBar>
       </form>
     </div>
   );

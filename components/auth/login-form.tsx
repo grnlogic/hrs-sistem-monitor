@@ -2,191 +2,135 @@
 
 import type React from "react";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import Image from "next/image";
-import { Eye, EyeOff, Lock, LogIn, User } from "lucide-react";
-
-import { Button } from "@/components/ui/form/button";
-import { Input } from "@/components/ui/form/input";
-import { Label } from "@/components/ui/form/label";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-} from "@/components/ui/display/card";
-import { Alert, AlertDescription } from "@/components/ui/feedback/alert";
 import Logo from "@/app/image/png.png";
-import { normalizeRole } from "@/lib/auth/roles";
-import { NAMA_PT } from "@/lib/constants/perusahaan";
 
 export function LoginForm() {
-  const router = useRouter();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError("");
 
-    const formData = new FormData(e.currentTarget);
-    const credentials = {
-      username: formData.get("username") as string,
-      password: formData.get("password") as string,
-    };
-
     try {
       const result = await signIn("credentials", {
-        username: credentials.username,
-        password: credentials.password,
+        username,
+        password,
         redirect: false,
       });
 
-      if (!result || result.error) {
-        throw new Error("invalid_credentials");
+      if (result?.error) {
+        setError("Username atau password salah. Silakan coba lagi.");
+        setIsLoading(false);
+        return;
       }
 
-      const sessionRes = await fetch("/api/auth/session");
-      const sessionData = await sessionRes.json();
-      const role = normalizeRole(sessionData?.user?.role);
-      const redirectPath = role === "AKUNTANSI" ? "/dashboard/salary/staff" : "/dashboard";
-      router.push(redirectPath);
-      router.refresh();
+      if (result?.ok) {
+        const res = await fetch("/api/auth/session");
+        const session = await res.json();
+        const role = session?.user?.role;
+        window.location.href = role === "AKUNTANSI" ? "/dashboard/salary/staff" : "/dashboard";
+      } else {
+        setError("Login gagal. Silakan coba lagi.");
+        setIsLoading(false);
+      }
     } catch {
-      setError("Username atau password salah. Silakan coba lagi.");
-    } finally {
+      setError("Terjadi kesalahan saat menghubungi server.");
       setIsLoading(false);
     }
   };
 
   return (
-    <Card className="relative w-full overflow-hidden rounded-xl border border-zinc-200/90 bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04),0_14px_34px_-10px_rgba(24,24,27,0.1)]">
-      <div
-        aria-hidden="true"
-        className="h-1 w-full bg-gradient-to-r from-zinc-900 via-teal-700 to-amber-600"
-      />
-      <CardHeader className="space-y-4 px-6 pb-4 pt-6">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40 p-1.5">
-            <Image
-              src={Logo}
-              alt={`Logo ${NAMA_PT.PJP}`}
-              width={32}
-              height={32}
-              className="object-contain"
-              priority
+    <section className="hrd-tile">
+      <div className="mb-4 flex items-center gap-3">
+        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--sunken)] p-1 flex items-center justify-center">
+          <Image
+            src={Logo}
+            alt="Logo PT Padud Jaya Putera"
+            width={40}
+            height={40}
+            className="h-full w-full object-contain"
+            priority
+          />
+        </div>
+        <p className="dim m-0 text-[14px]">PT Padud Jaya Putera</p>
+      </div>
+
+      <h1 className="m-0 mb-1.5 text-[28px] font-bold leading-tight tracking-[-0.02em] text-[var(--ink)]">
+        Sistem Manajemen HRD
+      </h1>
+      <p className="dim m-0 mb-5 text-[15px]">
+        Masukkan kredensial akun Anda untuk melanjutkan.
+      </p>
+
+      <form onSubmit={handleSubmit}>
+        <div className="hrd-form cols1">
+          <div className="hrd-field">
+            <label htmlFor="username">Username</label>
+            <input
+              id="username"
+              className="hrd-input"
+              type="text"
+              placeholder="Masukkan username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              disabled={isLoading}
+              autoComplete="username"
+              required
             />
           </div>
-          <div className="min-w-0">
-            <p className="truncate text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-              {NAMA_PT.PJP}
-            </p>
-            <h1 className="text-lg font-semibold tracking-tight text-foreground">
-              Sistem Manajemen HRD
-            </h1>
-          </div>
-        </div>
-        <p className="text-sm text-muted-foreground">
-          Masukkan kredensial akun Anda untuk melanjutkan.
-        </p>
-      </CardHeader>
 
-      <CardContent className="px-6 pb-7 pt-1">
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {error && (
-            <Alert variant="destructive" role="alert" aria-live="polite" className="text-sm">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-
-          <div className="space-y-1.5">
-            <Label htmlFor="username" className="text-sm font-medium text-foreground">
-              Username
-            </Label>
-            <div className="relative">
-              <User
-                aria-hidden="true"
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
-                id="username"
-                name="username"
-                type="text"
-                placeholder="Masukkan username"
-                className="h-11 pl-10 text-base sm:text-sm"
-                required
-                autoComplete="username"
-                autoCorrect="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                enterKeyHint="next"
-                aria-invalid={Boolean(error)}
-                disabled={isLoading}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="password" className="text-sm font-medium text-foreground">
-              Password
-            </Label>
-            <div className="relative">
-              <Lock
-                aria-hidden="true"
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
+          <div className="hrd-field">
+            <label htmlFor="password">Password</label>
+            <div className="flex gap-2">
+              <input
                 id="password"
-                name="password"
+                className="hrd-input"
                 type={showPassword ? "text" : "password"}
                 placeholder="Masukkan password"
-                className="h-11 pl-10 pr-11 text-base sm:text-sm"
-                required
-                autoComplete="current-password"
-                enterKeyHint="done"
-                aria-invalid={Boolean(error)}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
                 disabled={isLoading}
+                autoComplete="current-password"
+                required
               />
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="icon"
-                aria-pressed={showPassword}
-                aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
-                className="absolute right-0 top-0 h-11 w-11 text-muted-foreground hover:bg-transparent hover:text-foreground"
+                className="hrd-btn"
                 onClick={() => setShowPassword((prev) => !prev)}
                 disabled={isLoading}
               >
-                {showPassword ? (
-                  <EyeOff className="h-4 w-4" aria-hidden="true" />
-                ) : (
-                  <Eye className="h-4 w-4" aria-hidden="true" />
-                )}
-              </Button>
+                {showPassword ? "Tutup" : "Lihat"}
+              </button>
             </div>
+            {error && (
+              <span className="text-[14px] text-[var(--danger)]" role="alert">
+                {error}
+              </span>
+            )}
           </div>
+        </div>
 
-          <Button
+        <div className="hrd-form-foot mt-5">
+          <button
+            className="hrd-btn primary w-full"
             type="submit"
-            className="mt-2 h-11 w-full gap-2 font-medium"
             disabled={isLoading}
           >
-            {isLoading ? (
-              <>
-                <span className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent" />
-                Memproses...
-              </>
-            ) : (
-              <>
-                <LogIn className="h-4 w-4" aria-hidden="true" />
-                Masuk
-              </>
-            )}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+            {isLoading ? "Memproses..." : "Masuk"}
+          </button>
+        </div>
+      </form>
+
+      <p className="hrd-hint mt-[18px] mb-0 text-center">
+        &copy; {new Date().getFullYear()} PT Padud Jaya Putera
+      </p>
+    </section>
   );
 }

@@ -1,18 +1,4 @@
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/display/table";
+import { BentoGrid, BentoTile } from "@/components/ui/hrd";
 import { renderLeaveTypeLabel, renderLeaveStatusBadge } from "./utils";
 
 interface LeaveTabProps {
@@ -22,72 +8,61 @@ interface LeaveTabProps {
 
 export function LeaveTab({ leaveHistory, leaveInfo }: LeaveTabProps) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center justify-between">
-          <span>Riwayat Cuti</span>
-          {leaveInfo && (
-            <span className="text-sm text-zinc-600">
-              Jatah Cuti Tahunan {leaveInfo.tahun}: {leaveInfo.terpakai}/{leaveInfo.batasMaksimal} hari terpakai (sisa {leaveInfo.sisaCuti} hari)
+    <BentoGrid>
+      <BentoTile
+        span={12}
+        title="Riwayat cuti"
+        subtitle="Histori pengajuan dan persetujuan cuti"
+        topRight={
+          leaveInfo ? (
+            <span className="dim text-[14px]">
+              Jatah cuti tahunan {leaveInfo.tahun}: {leaveInfo.terpakai}/
+              {leaveInfo.batasMaksimal} hari terpakai (sisa {leaveInfo.sisaCuti} hari)
             </span>
-          )}
-        </CardTitle>
-        <CardDescription>
-          Histori pengajuan dan persetujuan cuti
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>No</TableHead>
-              <TableHead>Jenis Cuti</TableHead>
-              <TableHead>Tanggal Mulai</TableHead>
-              <TableHead>Tanggal Selesai</TableHead>
-              <TableHead>Jumlah Hari</TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {leaveHistory.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={6} className="text-center">
-                  Tidak ada data cuti
-                </TableCell>
-              </TableRow>
-            ) : (
-              leaveHistory.map((leave, idx) => (
-                <TableRow key={idx}>
-                  <TableCell>{idx + 1}</TableCell>
-                  <TableCell className="font-medium">
-                    {renderLeaveTypeLabel(leave)}
-                  </TableCell>
-                  <TableCell>
-                    {leave.tanggalMulai
-                      ? new Date(leave.tanggalMulai).toLocaleDateString(
-                          "id-ID"
-                        )
-                      : "-"}
-                  </TableCell>
-                  <TableCell>
-                    {leave.tanggalSelesai
-                      ? new Date(leave.tanggalSelesai).toLocaleDateString(
-                          "id-ID"
-                        )
-                      : "-"}
-                  </TableCell>
-                  <TableCell>
-                    {leave.jumlahHari ? `${leave.jumlahHari} hari` : "-"}
-                  </TableCell>
-                  <TableCell>
-                    {renderLeaveStatusBadge(leave.status)}
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+          ) : undefined
+        }
+      >
+        <div className="hrd-tbl">
+          <table>
+            <thead>
+              <tr>
+                <th>No</th>
+                <th>Jenis cuti</th>
+                <th>Tanggal mulai</th>
+                <th>Tanggal selesai</th>
+                <th>Jumlah hari</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {leaveHistory.length === 0 ? (
+                <tr className="empty-row">
+                  <td colSpan={6}>Tidak ada data cuti.</td>
+                </tr>
+              ) : (
+                leaveHistory.map((leave, idx) => (
+                  <tr key={idx}>
+                    <td>{idx + 1}</td>
+                    <td className="strong">{renderLeaveTypeLabel(leave)}</td>
+                    <td>
+                      {leave.tanggalMulai
+                        ? new Date(leave.tanggalMulai).toLocaleDateString("id-ID")
+                        : "-"}
+                    </td>
+                    <td>
+                      {leave.tanggalSelesai
+                        ? new Date(leave.tanggalSelesai).toLocaleDateString("id-ID")
+                        : "-"}
+                    </td>
+                    <td>{leave.jumlahHari ? `${leave.jumlahHari} hari` : "-"}</td>
+                    <td>{renderLeaveStatusBadge(leave.status)}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </BentoTile>
+    </BentoGrid>
   );
 }

@@ -11,26 +11,7 @@ import {
 } from "@/components/ui/overlay/dialog";
 import { Button } from "@/components/ui/form/button";
 import { Input } from "@/components/ui/form/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/display/table";
 import { salaryAPI } from "@/lib/api/gaji";
-import {
-  Plus,
-  Save,
-  Settings,
-  Pencil,
-  Trash2,
-  Loader2,
-  Check,
-  AlertCircle,
-  X,
-} from "lucide-react";
 import { formatCurrency } from "@/lib/utils";
 
 type MasterItemData = {
@@ -222,80 +203,60 @@ export function NonStaffMasterDataFixDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90vh] sm:max-w-2xl overflow-y-auto rounded-2xl">
+      <DialogContent className="max-h-[90vh] sm:max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Settings className="h-5 w-5" />
-            </div>
-            <div>
-              <DialogTitle className="text-lg font-bold">
-                Pengaturan Data Fix (Komponen Rutin Gaji)
-              </DialogTitle>
-              <DialogDescription className="text-xs">
-                Kelola master komponen rutin dan nominal default untuk form Bonus &amp; Potongan.
-              </DialogDescription>
-            </div>
-          </div>
+          <DialogTitle className="text-[18px] font-bold text-[var(--ink)]">
+            Pengaturan Data Fix (Komponen Rutin Gaji)
+          </DialogTitle>
+          <DialogDescription className="text-[14px] text-[var(--ink2)]">
+            Kelola master komponen rutin dan nominal default untuk form Bonus &amp; Potongan.
+          </DialogDescription>
         </DialogHeader>
 
-        {/* Tab Selector */}
-        <div className="flex border-b border-border/80 gap-2 pt-2">
+        <div className="hrd-tabs">
           <button
             type="button"
+            className={activeTab === "BONUS" ? "hrd-tab active" : "hrd-tab"}
             onClick={() => {
               setActiveTab("BONUS");
               setErrorMsg("");
               setSuccessMsg("");
               setEditingId(null);
             }}
-            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all ${
-              activeTab === "BONUS"
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
           >
             Master Bonus ({items.filter((i) => i.tipe === "BONUS").length})
           </button>
           <button
             type="button"
+            className={activeTab === "POTONGAN" ? "hrd-tab active" : "hrd-tab"}
             onClick={() => {
               setActiveTab("POTONGAN");
               setErrorMsg("");
               setSuccessMsg("");
               setEditingId(null);
             }}
-            className={`px-4 py-2 text-sm font-semibold border-b-2 transition-all ${
-              activeTab === "POTONGAN"
-                ? "border-primary text-primary"
-                : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}
           >
             Master Potongan ({items.filter((i) => i.tipe === "POTONGAN").length})
           </button>
         </div>
 
-        {/* Feedback Messages */}
         {errorMsg && (
-          <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-            <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{errorMsg}</span>
+          <div className="border-l-2 border-l-[var(--danger)] bg-[var(--sunken)] px-4 py-3 text-[14px] text-[var(--danger)]">
+            {errorMsg}
           </div>
         )}
         {successMsg && (
-          <div className="flex items-center gap-2 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-800">
-            <Check className="h-4 w-4 shrink-0 text-emerald-600" />
-            <span>{successMsg}</span>
+          <div className="border-l-2 border-l-[var(--ok)] bg-[var(--sunken)] px-4 py-3 text-[14px] text-[var(--ok)]">
+            {successMsg}
           </div>
         )}
 
-        {/* Form Tambah Item Baru */}
         <form
           onSubmit={handleAddItem}
-          className="rounded-xl border bg-muted/30 p-3.5 space-y-2"
+          className="border border-[var(--line)] bg-[var(--sunken)] p-4 space-y-3"
         >
-          <p className="text-xs font-semibold text-foreground">
-            + Tambah Komponen {activeTab === "BONUS" ? "Bonus" : "Potongan"} Baru
+          <p className="text-[14px] font-medium text-[var(--ink)]">
+            Tambah Komponen {activeTab === "BONUS" ? "Bonus" : "Potongan"} Baru
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
             <div className="sm:col-span-6">
@@ -309,7 +270,6 @@ export function NonStaffMasterDataFixDialog({
                 value={newNama}
                 onChange={(e) => setNewNama(e.target.value)}
                 disabled={submitting}
-                className="h-9 text-xs"
               />
             </div>
             <div className="sm:col-span-4">
@@ -320,82 +280,64 @@ export function NonStaffMasterDataFixDialog({
                 value={newNominal}
                 onChange={(e) => setNewNominal(e.target.value)}
                 disabled={submitting}
-                className="h-9 text-xs"
               />
             </div>
             <div className="sm:col-span-2">
-              <Button
+              <button
                 type="submit"
                 disabled={submitting || !newNama.trim()}
-                className="w-full h-9 text-xs gap-1"
+                className="hrd-btn primary w-full justify-center"
               >
-                {submitting ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Plus className="h-3.5 w-3.5" />
-                )}
                 Tambah
-              </Button>
+              </button>
             </div>
           </div>
         </form>
 
-        {/* Tabel Komponen */}
-        <div className="rounded-xl border overflow-hidden">
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-muted/50">
-                <TableHead className="text-xs font-bold text-foreground">
-                  Nama Komponen
-                </TableHead>
-                <TableHead className="text-xs font-bold text-foreground min-w-[150px]">
-                  Nominal Default
-                </TableHead>
-                <TableHead className="text-xs font-bold text-foreground text-right w-[150px]">
-                  Aksi
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+        <div className="hrd-tbl">
+          <table>
+            <thead>
+              <tr>
+                <th>Nama Komponen</th>
+                <th className="right tabular-nums min-w-[150px]">Nominal Default</th>
+                <th className="w-[150px]">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
               {loading ? (
-                <TableRow>
-                  <TableCell colSpan={3} className="h-28 text-center text-xs">
-                    <Loader2 className="h-5 w-5 animate-spin mx-auto text-muted-foreground mb-1" />
+                <tr>
+                  <td colSpan={3} className="text-[var(--ink2)]">
                     Memuat data komponen...
-                  </TableCell>
-                </TableRow>
+                  </td>
+                </tr>
               ) : currentTabItems.length === 0 ? (
-                <TableRow>
-                  <TableCell
-                    colSpan={3}
-                    className="h-20 text-center text-xs text-muted-foreground"
-                  >
+                <tr>
+                  <td colSpan={3} className="text-[var(--ink2)]">
                     Belum ada data komponen untuk {activeTab.toLowerCase()}.
-                  </TableCell>
-                </TableRow>
+                  </td>
+                </tr>
               ) : (
                 currentTabItems.map((item) => {
                   const isEditing = editingId === item.id;
 
                   return (
-                    <TableRow key={item.id}>
-                      <TableCell>
+                    <tr key={item.id}>
+                      <td>
                         {isEditing ? (
                           <Input
                             type="text"
                             value={editNama}
                             onChange={(e) => setEditNama(e.target.value)}
                             disabled={submitting}
-                            className="h-8 text-xs font-medium"
                             autoFocus
                           />
                         ) : (
-                          <span className="text-xs font-medium text-foreground">
+                          <span className="font-medium text-[var(--ink)]">
                             {item.nama}
                           </span>
                         )}
-                      </TableCell>
-                      <TableCell>
+                      </td>
+                      <td className="right tabular-nums">
                         {isEditing ? (
                           <Input
                             type="number"
@@ -404,90 +346,70 @@ export function NonStaffMasterDataFixDialog({
                             value={editNominal}
                             onChange={(e) => setEditNominal(e.target.value)}
                             disabled={submitting}
-                            className="h-8 text-xs"
+                            className="text-right tabular-nums"
                           />
+                        ) : item.nominalDefault != null &&
+                          item.nominalDefault > 0 ? (
+                          formatCurrency(item.nominalDefault)
                         ) : (
-                          <span className="text-xs">
-                            {item.nominalDefault != null && item.nominalDefault > 0 ? (
-                              formatCurrency(item.nominalDefault)
-                            ) : (
-                              <span className="text-muted-foreground italic">
-                                Tanpa default
-                              </span>
-                            )}
+                          <span className="text-[var(--ink2)]">
+                            Tanpa default
                           </span>
                         )}
-                      </TableCell>
-                      <TableCell className="text-right">
+                      </td>
+                      <td>
                         {isEditing ? (
-                          <div className="flex items-center justify-end gap-1.5">
-                            <Button
+                          <div className="flex items-center gap-1.5">
+                            <button
                               type="button"
-                              size="sm"
                               disabled={submitting}
                               onClick={() => handleSaveEdit(item)}
-                              className="h-7 px-2.5 text-[11px] gap-1"
+                              className="hrd-btn sm primary"
                             >
-                              <Save className="h-3 w-3" />
                               Simpan
-                            </Button>
-                            <Button
+                            </button>
+                            <button
                               type="button"
-                              size="sm"
-                              variant="ghost"
                               disabled={submitting}
                               onClick={handleCancelEdit}
-                              className="h-7 px-2 text-[11px] gap-1 text-muted-foreground hover:text-foreground"
+                              className="hrd-btn sm"
                             >
-                              <X className="h-3 w-3" />
                               Batal
-                            </Button>
+                            </button>
                           </div>
                         ) : (
-                          <div className="flex items-center justify-end gap-1.5">
-                            <Button
+                          <div className="flex items-center gap-1.5">
+                            <button
                               type="button"
-                              size="sm"
-                              variant="outline"
                               disabled={submitting}
                               onClick={() => handleStartEdit(item)}
                               title="Edit komponen ini"
-                              className="h-7 px-2.5 text-[11px] gap-1"
+                              className="hrd-btn sm"
                             >
-                              <Pencil className="h-3 w-3" />
                               Edit
-                            </Button>
-                            <Button
+                            </button>
+                            <button
                               type="button"
-                              size="sm"
-                              variant="ghost"
                               disabled={submitting}
                               onClick={() => handleDeleteItem(item)}
                               title="Hapus komponen ini"
-                              className="h-7 px-2.5 text-[11px] gap-1 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                              className="hrd-btn sm danger"
                             >
-                              <Trash2 className="h-3 w-3" />
                               Hapus
-                            </Button>
+                            </button>
                           </div>
                         )}
-                      </TableCell>
-                    </TableRow>
+                      </td>
+                    </tr>
                   );
                 })
               )}
-            </TableBody>
-          </Table>
+            </tbody>
+          </table>
         </div>
 
         <DialogFooter className="pt-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onClose}
-            className="rounded-xl text-xs"
-          >
+          <Button type="button" variant="outline" onClick={onClose}>
             Tutup
           </Button>
         </DialogFooter>

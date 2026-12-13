@@ -5,32 +5,15 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  Database,
-  Download,
-  Upload,
-  ShieldAlert,
-  Building2,
-  Users as UsersIcon,
-  ChevronRight,
-  Loader2,
-  FileCheck,
-  AlertTriangle,
-  AlertCircle,
-  CheckCircle2,
-  XCircle,
-} from "lucide-react";
-
+  BentoGrid,
+  BentoTile,
+  ErrorBanner,
+  LoadingSkeleton,
+  PageHeader,
+} from "@/components/ui/hrd";
 import { Button } from "@/components/ui/form/button";
 import { Input } from "@/components/ui/form/input";
 import { Label } from "@/components/ui/form/label";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/display/card";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/feedback/alert";
 import {
   Dialog,
   DialogContent,
@@ -139,265 +122,197 @@ export default function SettingsPage() {
   };
 
   if (!isHRD) {
-    return (
-      <div className="p-6">
-        <Alert>
-          <AlertDescription>Memuat akses pengaturan...</AlertDescription>
-        </Alert>
-      </div>
-    );
+    return <LoadingSkeleton variant="table" />;
   }
 
   return (
-    <div className="p-6 space-y-6 max-w-6xl mx-auto">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">Pengaturan Sistem</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Kelola master data, manajemen user, serta backup & restore database HRD.
-        </p>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        title="Pengaturan Sistem"
+        description="Kelola master data, manajemen user, serta backup & restore database HRD."
+      />
 
-      {/* Navigasi Modul Pengaturan */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <Link href="/dashboard/settings/divisi">
-          <Card className="hover:border-primary/50 transition-all duration-200 cursor-pointer h-full group">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-base font-semibold group-hover:text-primary transition-colors">
-                Master Divisi & Departemen
-              </CardTitle>
-              <div className="p-2.5 rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all">
-                <Building2 size={20} />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <CardDescription className="text-xs">
-                Kelola daftar nama divisi, kategori staf/non-staf, dan nominal bonus default divisi.
-              </CardDescription>
-              <div className="flex items-center text-xs font-medium text-primary mt-4 group-hover:translate-x-1 transition-transform">
-                Buka Pengaturan Divisi <ChevronRight size={14} className="ml-1" />
-              </div>
-            </CardContent>
-          </Card>
-        </Link>
+      <BentoGrid>
+        <BentoTile
+          span={6}
+          title="Master Divisi & Departemen"
+          topRight={
+            <Link href="/dashboard/settings/divisi" className="hrd-btn sm">
+              Buka
+            </Link>
+          }
+        >
+          <p className="text-[14px] text-[var(--ink2)]">
+            Kelola daftar nama divisi, kategori staf/non-staf, dan tarif standar divisi.
+          </p>
+        </BentoTile>
 
-        <Link href="/dashboard/settings/users">
-          <Card className="hover:border-primary/50 transition-all duration-200 cursor-pointer h-full group">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-base font-semibold group-hover:text-primary transition-colors">
-                Manajemen User & Danger Zone
-              </CardTitle>
-              <div className="p-2.5 rounded-lg bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-all">
-                <UsersIcon size={20} />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <CardDescription className="text-xs">
-                Kelola akun akses HRD & Akuntansi, import data karyawan excel, serta pembersihan data.
-              </CardDescription>
-              <div className="flex items-center text-xs font-medium text-primary mt-4 group-hover:translate-x-1 transition-transform">
-                Buka Manajemen User <ChevronRight size={14} className="ml-1" />
-              </div>
-            </CardContent>
-          </Card>
-        </Link>
-      </div>
+        <BentoTile
+          span={6}
+          title="Manajemen User & Danger Zone"
+          topRight={
+            <Link href="/dashboard/settings/users" className="hrd-btn sm">
+              Buka
+            </Link>
+          }
+        >
+          <p className="text-[14px] text-[var(--ink2)]">
+            Kelola akun akses HRD &amp; Akuntansi, import data karyawan Excel, serta pembersihan data.
+          </p>
+        </BentoTile>
 
-      {/* Main Section: Backup & Restore Database */}
-      <Card className="border-border">
-        <CardHeader className="border-b border-border/60 bg-muted/20">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-primary/10 text-primary">
-              <Database size={22} />
-            </div>
-            <div>
-              <CardTitle className="text-lg font-bold">Backup & Restore Database</CardTitle>
-              <CardDescription className="text-xs">
-                Fitur ekspor backup database dan pemulihan (restore) PostgreSQL via file plain SQL.
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
+        <BentoTile span={12} title="Backup & Restore Database">
+          <p className="mb-4 text-[14px] text-[var(--ink2)]">
+            Fitur ekspor backup database dan pemulihan (restore) PostgreSQL via file plain SQL.
+          </p>
 
-        <CardContent className="p-6 space-y-6">
-          {/* Export Section */}
-          <div className="rounded-xl border border-border p-5 bg-card space-y-4">
-            <div className="flex items-start justify-between gap-4">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="border border-[var(--line)] bg-[var(--surface)] p-5 space-y-4">
               <div className="space-y-1">
-                <h3 className="text-sm font-bold flex items-center gap-2">
-                  <Download size={16} className="text-primary" />
+                <h3 className="text-[15px] font-bold text-[var(--ink)]">
                   Export Database (Download Backup .sql)
                 </h3>
-                <p className="text-xs text-muted-foreground leading-relaxed">
-                  Menghasilkan snapshot database PostgreSQL saat ini ke dalam file <code>.sql</code> (plain SQL dump).
-                  File ini menyertakan skema dan seluruh baris data sehingga siap diaudit atau di-restore ulang pakai <code>psql</code>.
+                <p className="text-[14px] text-[var(--ink2)] leading-relaxed">
+                  Menghasilkan snapshot database PostgreSQL saat ini ke dalam file{" "}
+                  <code>.sql</code> (plain SQL dump) termasuk skema dan seluruh data.
                 </p>
               </div>
-            </div>
 
-            {exportError && (
-              <Alert variant="destructive">
-                <AlertCircle className="h-4 w-4" />
-                <AlertTitle>Export Gagal</AlertTitle>
-                <AlertDescription>{exportError}</AlertDescription>
-              </Alert>
-            )}
+              {exportError && <ErrorBanner message={exportError} />}
 
-            {exportMessage && (
-              <Alert variant="default" className="border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                <AlertTitle>Export Berhasil</AlertTitle>
-                <AlertDescription>{exportMessage}</AlertDescription>
-              </Alert>
-            )}
-
-            <Button
-              type="button"
-              onClick={handleExport}
-              disabled={isExporting}
-              className="gap-2 font-medium"
-            >
-              {isExporting ? (
-                <>
-                  <Loader2 size={16} className="animate-spin" />
-                  Membuat Dump SQL...
-                </>
-              ) : (
-                <>
-                  <Download size={16} />
-                  Export Database Sekarang
-                </>
+              {exportMessage && (
+                <div className="border-l-2 border-l-[var(--ok)] bg-[var(--sunken)] p-3 text-[14px] text-[var(--ink)]">
+                  <p className="font-bold text-[var(--ok)]">Export Berhasil</p>
+                  <p>{exportMessage}</p>
+                </div>
               )}
-            </Button>
-          </div>
-
-          {/* Import / Restore Section */}
-          <div className="rounded-xl border border-amber-200 dark:border-amber-900/50 p-5 bg-amber-50/30 dark:bg-amber-950/10 space-y-4">
-            <div className="space-y-1">
-              <h3 className="text-sm font-bold flex items-center gap-2 text-amber-900 dark:text-amber-300">
-                <Upload size={16} className="text-amber-600" />
-                Import & Restore Database (Upload .sql)
-              </h3>
-              <p className="text-xs text-amber-800/80 dark:text-amber-400 leading-relaxed">
-                Restore data dari file backup <code>.sql</code>. Sebelum eksekusi, sistem akan memberikan pratinjau file dan meminta konfirmasi 2-langkah karena operasi ini bersifat mengganti/menimpa data.
-              </p>
-            </div>
-
-            {restoreErrorMessage && (
-              <Alert variant="destructive">
-                <XCircle className="h-4 w-4" />
-                <AlertTitle>Restore Gagal</AlertTitle>
-                <AlertDescription>{restoreErrorMessage}</AlertDescription>
-              </Alert>
-            )}
-
-            {restoreSuccessMessage && (
-              <Alert variant="default" className="border-emerald-500/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                <AlertTitle>Restore Berhasil</AlertTitle>
-                <AlertDescription>{restoreSuccessMessage}</AlertDescription>
-              </Alert>
-            )}
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
-              <div className="md:col-span-2 space-y-2">
-                <Label htmlFor="backupFile" className="text-xs font-semibold">
-                  Pilih File Backup SQL (.sql, maks 100MB)
-                </Label>
-                <Input
-                  id="backupFile"
-                  type="file"
-                  accept=".sql"
-                  onChange={handleFileChange}
-                  className="cursor-pointer text-xs bg-background"
-                />
-              </div>
 
               <Button
                 type="button"
-                variant="outline"
-                onClick={handleOpenPreview}
-                disabled={!selectedFile || isPreviewing}
-                className="gap-2 border-amber-400 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/30"
+                onClick={handleExport}
+                disabled={isExporting}
               >
-                {isPreviewing ? (
-                  <>
-                    <Loader2 size={16} className="animate-spin" />
-                    Membaca File...
-                  </>
-                ) : (
-                  <>
-                    <FileCheck size={16} />
-                    Pratinjau & Restore
-                  </>
-                )}
+                {isExporting ? "Membuat Dump SQL..." : "Export Database Sekarang"}
               </Button>
             </div>
-          </div>
-        </CardContent>
-      </Card>
 
-      {/* Modal Pratinjau Restore (2-Step Confirmation) */}
+            <div className="border border-[var(--line)] bg-[var(--sunken)] p-5 space-y-4">
+              <div className="space-y-1">
+                <h3 className="text-[15px] font-bold text-[var(--warn)]">
+                  Import &amp; Restore Database (Upload .sql)
+                </h3>
+                <p className="text-[14px] text-[var(--ink2)] leading-relaxed">
+                  Restore data dari file backup <code>.sql</code>. Sistem akan
+                  memberikan pratinjau file dan meminta konfirmasi 2-langkah.
+                </p>
+              </div>
+
+              {restoreErrorMessage && (
+                <ErrorBanner message={restoreErrorMessage} />
+              )}
+
+              {restoreSuccessMessage && (
+                <div className="border-l-2 border-l-[var(--ok)] bg-[var(--surface)] p-3 text-[14px] text-[var(--ink)]">
+                  <p className="font-bold text-[var(--ok)]">Restore Berhasil</p>
+                  <p>{restoreSuccessMessage}</p>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                <div className="flex-1 hrd-field">
+                  <Label htmlFor="backupFile">
+                    Pilih File Backup SQL (.sql, maks 100MB)
+                  </Label>
+                  <Input
+                    id="backupFile"
+                    type="file"
+                    accept=".sql"
+                    onChange={handleFileChange}
+                    className="cursor-pointer"
+                  />
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleOpenPreview}
+                  disabled={!selectedFile || isPreviewing}
+                >
+                  {isPreviewing ? "Membaca File..." : "Pratinjau & Restore"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </BentoTile>
+      </BentoGrid>
+
       <Dialog open={isPreviewDialogOpen} onOpenChange={setIsPreviewDialogOpen}>
         <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-red-600 dark:text-red-400">
-              <ShieldAlert size={20} />
+            <DialogTitle className="text-[var(--danger)]">
               Konfirmasi Restore Database
             </DialogTitle>
-            <DialogDescription className="text-xs">
+            <DialogDescription>
               Tinjau informasi file backup sebelum melanjutkan operasi restore.
             </DialogDescription>
           </DialogHeader>
 
           {previewData && (
-            <div className="space-y-4 text-xs">
-              {/* Ringkasan File */}
-              <div className="rounded-lg border border-border p-3.5 bg-muted/40 space-y-2">
-                <div className="grid grid-cols-2 gap-2 text-xs">
+            <div className="space-y-4 text-[14px]">
+              <div className="border border-[var(--line)] bg-[var(--sunken)] p-4">
+                <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <span className="text-muted-foreground">Nama File:</span>
-                    <p className="font-semibold truncate">{previewData.fileName}</p>
+                    <span className="text-[var(--ink2)]">Nama File</span>
+                    <p className="font-medium truncate text-[var(--ink)]">
+                      {previewData.fileName}
+                    </p>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Ukuran File:</span>
-                    <p className="font-semibold">{previewData.fileSizeFormatted}</p>
+                    <span className="text-[var(--ink2)]">Ukuran File</span>
+                    <p className="font-medium text-[var(--ink)]">
+                      {previewData.fileSizeFormatted}
+                    </p>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Estimasi Statement SQL:</span>
-                    <p className="font-semibold">{previewData.statementCount.toLocaleString()} statements</p>
+                    <span className="text-[var(--ink2)]">
+                      Estimasi Statement SQL
+                    </span>
+                    <p className="font-medium text-[var(--ink)] tabular-nums">
+                      {previewData.statementCount.toLocaleString()} statements
+                    </p>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Status Validasi:</span>
-                    <p className="font-semibold text-emerald-600 flex items-center gap-1">
-                      <CheckCircle2 size={13} /> Valid Dump PostgreSQL
+                    <span className="text-[var(--ink2)]">Status Validasi</span>
+                    <p className="font-medium text-[var(--ok)]">
+                      Valid Dump PostgreSQL
                     </p>
                   </div>
                 </div>
               </div>
 
-              {/* Snippet Header File */}
               <div className="space-y-1">
-                <span className="font-semibold text-muted-foreground">Pratinjau Header File Dump:</span>
-                <pre className="p-3 bg-zinc-950 text-zinc-200 rounded-md font-mono text-[11px] leading-relaxed max-h-32 overflow-y-auto whitespace-pre-wrap">
+                <span className="font-medium text-[var(--ink2)]">
+                  Pratinjau Header File Dump:
+                </span>
+                <pre className="p-3 bg-[var(--sunken)] text-[var(--ink)] border border-[var(--line)] font-mono text-[14px] leading-relaxed max-h-36 overflow-y-auto whitespace-pre-wrap">
                   {previewData.previewLines.join("\n")}
                 </pre>
               </div>
 
-              {/* Warning Alert */}
-              <Alert variant="destructive" className="border-red-500/50 bg-red-500/10 text-red-700 dark:text-red-300">
-                <AlertTriangle className="h-4 w-4 text-red-600" />
-                <AlertTitle className="font-bold">PERINGATAN OPERASI DESTRUKTIF!</AlertTitle>
-                <AlertDescription className="text-xs leading-relaxed mt-1">
-                  Restore database akan <strong>MENGHAPUS dan MENIMPA</strong> seluruh data saat ini dengan data dari file backup.
-                  Proses ini tidak dapat dibatalkan.
-                </AlertDescription>
-              </Alert>
+              <div className="border-l-2 border-l-[var(--danger)] bg-[var(--sunken)] p-4 space-y-1">
+                <p className="font-bold text-[var(--danger)]">
+                  PERINGATAN OPERASI DESTRUKTIF
+                </p>
+                <p className="text-[var(--ink)] leading-relaxed">
+                  Restore database akan <strong>MENGHAPUS dan MENIMPA</strong>{" "}
+                  seluruh data saat ini dengan data dari file backup. Proses ini
+                  tidak dapat dibatalkan.
+                </p>
+              </div>
 
-              {/* 2-Step Verification Input */}
-              <div className="rounded-lg border border-red-200 dark:border-red-900/50 p-4 bg-red-50/50 dark:bg-red-950/20 space-y-2">
-                <Label htmlFor="confirmCode" className="font-bold text-red-800 dark:text-red-300">
-                  Untuk mengonfirmasi eksekusi, ketik kata "RESTORE" di bawah ini:
+              <div className="border border-[var(--danger)] bg-[var(--surface)] p-4 hrd-field">
+                <Label htmlFor="confirmCode">
+                  Ketik kata &quot;RESTORE&quot; di bawah ini untuk konfirmasi:
                 </Label>
                 <Input
                   id="confirmCode"
@@ -405,13 +320,13 @@ export default function SettingsPage() {
                   placeholder="Ketik RESTORE"
                   value={confirmText}
                   onChange={(e) => setConfirmText(e.target.value)}
-                  className="font-mono tracking-wider uppercase border-red-300 focus-visible:ring-red-500"
+                  className="font-mono tracking-wider uppercase border-[var(--danger)]"
                 />
               </div>
             </div>
           )}
 
-          <DialogFooter className="gap-2 sm:gap-0 mt-4">
+          <DialogFooter className="mt-4 border-t border-[var(--line)] pt-4 flex justify-end gap-2">
             <Button
               type="button"
               variant="outline"
@@ -424,33 +339,30 @@ export default function SettingsPage() {
               variant="destructive"
               disabled={confirmText.trim().toUpperCase() !== "RESTORE"}
               onClick={handleExecuteRestore}
-              className="gap-2 font-bold"
             >
-              <Upload size={16} />
               Eksekusi Restore Database
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* Modal Loading Bar saat Restore Berjalan */}
       <Dialog open={isRestoring} onOpenChange={() => {}}>
         <DialogContent className="max-w-md p-6 text-center [&>button]:hidden">
           <DialogHeader className="sr-only">
             <DialogTitle>Proses Restore Database</DialogTitle>
-            <DialogDescription>Database sedang diproses untuk restore data.</DialogDescription>
+            <DialogDescription>
+              Database sedang diproses untuk restore data.
+            </DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col items-center justify-center space-y-4 py-4">
-            <div className="relative flex items-center justify-center">
-              <div className="w-16 h-16 rounded-full border-4 border-amber-200 border-t-amber-600 animate-spin" />
-              <Database className="absolute w-6 h-6 text-amber-600 animate-pulse" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-base font-bold">Sedang Merestore Database...</h3>
-              <p className="text-xs text-muted-foreground max-w-xs mx-auto">
-                Proses <code>psql</code> sedang merestore data. Mohon tunggu dan <strong>jangan menutup</strong> halaman ini.
-              </p>
-            </div>
+          <div className="space-y-2 py-4">
+            <h3 className="text-[17px] font-bold text-[var(--ink)]">
+              Sedang Merestore Database...
+            </h3>
+            <p className="text-[14px] text-[var(--ink2)] max-w-xs mx-auto">
+              Proses <code>psql</code> sedang merestore data. Mohon tunggu dan{" "}
+              <strong className="text-[var(--ink)]">jangan menutup</strong>{" "}
+              halaman ini.
+            </p>
           </div>
         </DialogContent>
       </Dialog>

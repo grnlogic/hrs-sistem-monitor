@@ -4,24 +4,7 @@ import type React from "react";
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/form/button";
 import { Input } from "@/components/ui/form/input";
-import { Label } from "@/components/ui/form/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/display/table";
 import {
   Select,
   SelectContent,
@@ -29,10 +12,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/form/select";
-import { ArrowLeft, Save, Download, Search, CheckCircle2, XCircle } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/feedback/alert";
 import { attendanceAPI, employeeAPI } from "@/lib/api";
 import { NAMA_PT } from "@/lib/constants/perusahaan";
+import {
+  PageHeader,
+  BentoGrid,
+  BentoTile,
+  StatTile,
+  StickyActionBar,
+  ErrorBanner,
+  LoadingSkeleton,
+} from "@/components/ui/hrd";
 
 type AbsensiStatus = "HADIR" | "SETENGAH_HARI" | "IZIN" | "TIDAK_HADIR" | "SAKIT" | "ALPA" | "LIBUR";
 
@@ -471,59 +461,42 @@ export default function NewAttendancePage() {
   };
 
   if (isLoadingEmployees) {
-    return (
-      <div className="flex flex-1 flex-col gap-4 p-4">
-        <div className="flex justify-center items-center h-64">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-zinc-900"></div>
-        </div>
-      </div>
-    );
+    return <LoadingSkeleton variant="table" />;
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <Button variant="outline" size="icon" onClick={() => router.back()}>
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Input Absensi Massal</h1>
-          <p className="text-muted-foreground">
-            Optimasi absensi untuk jumlah karyawan besar
-          </p>
-        </div>
-      </div>
+    <div>
+      <PageHeader
+        backHref="/dashboard/attendance"
+        backLabel="Kembali ke absensi"
+        title="Input Absensi Massal"
+        description="Optimasi absensi untuk jumlah karyawan besar"
+      />
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit}>
         {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+          <div className="mb-3.5">
+            <ErrorBanner message={error} />
+          </div>
         )}
 
         {submitStats && (
-          <Alert className="border-zinc-200 bg-zinc-50">
-            <AlertDescription className="text-zinc-900">
-              Rekap kirim: Hadir {submitStats.hadirCount}, Setengah Hari {submitStats.setengahHariCount}, Lembur {submitStats.lemburCount},
-              Izin {submitStats.izinCount}, Tidak Hadir {submitStats.tidakHadirCount}.
-            </AlertDescription>
-          </Alert>
+          <div className="hrd-tile mb-3.5 border-[var(--ok)] text-[var(--ok)] text-[14px]">
+            Rekap kirim: Hadir {submitStats.hadirCount}, Setengah Hari{" "}
+            {submitStats.setengahHariCount}, Lembur {submitStats.lemburCount}, Izin{" "}
+            {submitStats.izinCount}, Tidak Hadir {submitStats.tidakHadirCount}.
+          </div>
         )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm font-medium">
-              Informasi Absensi
-            </CardTitle>
-            <CardDescription>
-              Filter dulu agar input lebih cepat, lalu kirim absensi dalam batch
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="tanggal">Tanggal Absensi *</Label>
+        <BentoGrid>
+          <BentoTile
+            span={12}
+            title="Informasi absensi"
+            subtitle="Filter dulu agar input lebih cepat, lalu kirim absensi dalam batch"
+          >
+            <div className="hrd-form cols4">
+              <div className="hrd-field">
+                <label htmlFor="tanggal">Tanggal absensi *</label>
                 <Input
                   id="tanggal"
                   name="tanggal"
@@ -534,8 +507,8 @@ export default function NewAttendancePage() {
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label>Filter Divisi</Label>
+              <div className="hrd-field">
+                <label>Filter divisi</label>
                 <Select
                   value={selectedDept}
                   onValueChange={(value) => {
@@ -548,7 +521,7 @@ export default function NewAttendancePage() {
                     <SelectValue placeholder="Pilih divisi" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">Semua Divisi</SelectItem>
+                    <SelectItem value="all">Semua divisi</SelectItem>
                     {uniqueDepartments.map((dept) => (
                       <SelectItem key={dept} value={dept}>
                         {dept}
@@ -558,8 +531,8 @@ export default function NewAttendancePage() {
                 </Select>
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="search-name">Cari Karyawan</Label>
+              <div className="hrd-field">
+                <label htmlFor="search-name">Cari karyawan</label>
                 <Input
                   id="search-name"
                   value={searchName}
@@ -572,8 +545,8 @@ export default function NewAttendancePage() {
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label>Filter Status</Label>
+              <div className="hrd-field">
+                <label>Filter status</label>
                 <Select
                   value={statusFilter}
                   onValueChange={(value) => {
@@ -586,7 +559,7 @@ export default function NewAttendancePage() {
                     <SelectValue placeholder="Semua status" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="all">Semua Status</SelectItem>
+                    <SelectItem value="all">Semua status</SelectItem>
                     {ABSENSI_STATUS_OPTIONS.map((status) => (
                       <SelectItem key={status.value} value={status.value}>
                         {status.label}
@@ -597,111 +570,106 @@ export default function NewAttendancePage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-2 items-center">
-              <Button type="button" variant="outline" onClick={applyFilter}>
-                <Search className="h-4 w-4 mr-2" />
-                Terapkan Filter
-              </Button>
-              <Button type="button" variant="outline" onClick={resetFilter}>
-                Reset Filter
-              </Button>
-              <Button
+            <div className="hrd-bar mt-3.5">
+              <button type="button" className="hrd-btn" onClick={applyFilter}>
+                Terapkan filter
+              </button>
+              <button type="button" className="hrd-btn" onClick={resetFilter}>
+                Reset filter
+              </button>
+              <button
                 type="button"
-                variant="outline"
+                className="hrd-btn"
                 onClick={() => setAllStatusForDisplayed("HADIR")}
                 disabled={displayedEmployees.length === 0}
               >
-                Set Semua Hadir
-              </Button>
-              <Button
+                Set semua hadir
+              </button>
+              <button
                 type="button"
-                variant="outline"
+                className="hrd-btn"
                 onClick={() => setAllStatusForDisplayed("ALPA")}
                 disabled={displayedEmployees.length === 0}
               >
-                Set Semua Alpa
-              </Button>
-              <Button
+                Set semua alpa
+              </button>
+              <button
                 type="button"
-                variant="outline"
+                className="hrd-btn"
                 onClick={() => setAllStatusForDisplayed("LIBUR")}
                 disabled={displayedEmployees.length === 0}
               >
-                Set Semua Libur
-              </Button>
-              <Button
+                Set semua libur
+              </button>
+              <button
                 type="button"
-                variant="outline"
+                className="hrd-btn"
                 onClick={exportPDF}
                 disabled={displayedEmployees.length === 0}
               >
-                <Download className="h-4 w-4 mr-2" />
                 Export PDF
-              </Button>
+              </button>
             </div>
+          </BentoTile>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-2">
-              <div className="p-3 rounded border bg-zinc-50 border-zinc-200">
-                <p className="text-xs text-zinc-600 font-medium">Total Diisi</p>
-                <p className="text-xl font-bold text-zinc-900">{summary.total}</p>
-              </div>
-              <div className="p-3 rounded border bg-zinc-50 border-zinc-200">
-                <p className="text-xs text-zinc-600 font-medium">Hadir</p>
-                <p className="text-xl font-bold text-zinc-900">{summary.hadir}</p>
-              </div>
-              <div className="p-3 rounded border bg-zinc-50 border-zinc-200">
-                <p className="text-xs text-zinc-600 font-medium">Setengah Hari</p>
-                <p className="text-xl font-bold text-zinc-900">{summary.setengahHari}</p>
-              </div>
-              <div className="p-3 rounded border bg-zinc-50 border-zinc-200">
-                <p className="text-xs text-zinc-600 font-medium">Lembur</p>
-                <p className="text-xl font-bold text-zinc-900">{summary.lembur}</p>
-              </div>
-              <div className="p-3 rounded border bg-zinc-50 border-zinc-200">
-                <p className="text-xs text-zinc-600 font-medium text-blue-700">Izin</p>
-                <p className="text-xl font-bold text-blue-800">{summary.izin}</p>
-              </div>
-              <div className="p-3 rounded border bg-zinc-50 border-zinc-200">
-                <p className="text-xs text-zinc-600 font-medium text-amber-700">Sakit</p>
-                <p className="text-xl font-bold text-amber-800">{summary.sakit}</p>
-              </div>
-              <div className="p-3 rounded border bg-zinc-50 border-zinc-200">
-                <p className="text-xs text-zinc-600 font-medium text-red-700">Alpa</p>
-                <p className="text-xl font-bold text-red-800">{summary.alpa}</p>
-              </div>
-              <div className="p-3 rounded border bg-zinc-50 border-zinc-200">
-                <p className="text-xs text-zinc-600 font-medium text-zinc-700">Libur/Off</p>
-                <p className="text-xl font-bold text-zinc-800">{summary.libur}</p>
-              </div>
-            </div>
+          <StatTile span={3} size="sm" label="Total diisi" value={summary.total} />
+          <StatTile
+            span={3}
+            size="sm"
+            label="Hadir"
+            value={summary.hadir}
+            valueTone="ok"
+          />
+          <StatTile
+            span={3}
+            size="sm"
+            label="Setengah hari"
+            value={summary.setengahHari}
+          />
+          <StatTile span={3} size="sm" label="Lembur" value={summary.lembur} />
+          <StatTile span={3} size="sm" label="Izin" value={summary.izin} />
+          <StatTile
+            span={3}
+            size="sm"
+            label="Sakit"
+            value={summary.sakit}
+            valueTone={summary.sakit > 0 ? "warn" : "default"}
+          />
+          <StatTile
+            span={3}
+            size="sm"
+            label="Alpa"
+            value={summary.alpa}
+            valueTone={summary.alpa > 0 ? "danger" : "default"}
+          />
+          <StatTile span={3} size="sm" label="Libur/off" value={summary.libur} />
 
-            <div className="border rounded-lg overflow-hidden">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="w-56">Karyawan</TableHead>
-                    <TableHead className="w-36">Status</TableHead>
-                    <TableHead className="w-32">Lokasi</TableHead>
-                    <TableHead className="w-40">Divisi Kerja</TableHead>
-                    <TableHead className="w-40">Split 50/50 Divisi 2</TableHead>
-                    <TableHead className="w-20">Lembur</TableHead>
-                    <TableHead className="w-24">Hari Efektif</TableHead>
-                    <TableHead>Keterangan</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+          <BentoTile span={12}>
+            <div className="hrd-tbl">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Karyawan</th>
+                    <th>Status</th>
+                    <th>Lokasi</th>
+                    <th>Divisi kerja</th>
+                    <th>Split 50/50 divisi 2</th>
+                    <th>Lembur</th>
+                    <th>Hari efektif</th>
+                    <th>Keterangan</th>
+                  </tr>
+                </thead>
+                <tbody>
                   {!showFilteredEmployees ? (
-                    <TableRow>
-                      <TableCell colSpan={8} className="text-center py-6 text-zinc-500">
-                        Gunakan filter lalu klik Terapkan Filter untuk menampilkan daftar.
-                      </TableCell>
-                    </TableRow>
+                    <tr className="empty-row">
+                      <td colSpan={8}>
+                        Gunakan filter lalu klik Terapkan filter untuk menampilkan daftar.
+                      </td>
+                    </tr>
                   ) : displayedEmployees.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={8} className="text-center py-6 text-zinc-500">
-                        Tidak ada karyawan sesuai filter.
-                      </TableCell>
-                    </TableRow>
+                    <tr className="empty-row">
+                      <td colSpan={8}>Tidak ada karyawan sesuai filter.</td>
+                    </tr>
                   ) : (
                     displayedEmployees.map((employee) => {
                       const isBlending = isBlendingDept(employee.departemen);
@@ -715,14 +683,16 @@ export default function NewAttendancePage() {
                       };
 
                       return (
-                        <TableRow key={employee.id}>
-                          <TableCell>
-                            <div className="font-medium">{employee.namaLengkap}</div>
-                            <div className="text-xs text-zinc-500">
-                              {employee.jabatan} • {employee.departemen}
-                            </div>
-                          </TableCell>
-                          <TableCell>
+                        <tr key={employee.id}>
+                          <td className="min-w-[180px]">
+                            <b className="cap strong block">
+                              {(employee.namaLengkap || "-").toLowerCase()}
+                            </b>
+                            <span className="dim text-[14px]">
+                              {employee.jabatan}, {employee.departemen}
+                            </span>
+                          </td>
+                          <td className="min-w-[140px]">
                             <Select
                               value={rowData.status}
                               onValueChange={(value) =>
@@ -742,14 +712,12 @@ export default function NewAttendancePage() {
                                 ))}
                               </SelectContent>
                             </Select>
-                          </TableCell>
-                          <TableCell>
+                          </td>
+                          <td className="min-w-[185px]">
                             <Select
                               value={rowData.lokasi}
                               onValueChange={(value: "PJP" | "SP" | "PRIMA") =>
-                                updateAbsensi(employee.id, {
-                                  lokasi: value,
-                                })
+                                updateAbsensi(employee.id, { lokasi: value })
                               }
                             >
                               <SelectTrigger>
@@ -763,8 +731,8 @@ export default function NewAttendancePage() {
                                 ))}
                               </SelectContent>
                             </Select>
-                          </TableCell>
-                          <TableCell>
+                          </td>
+                          <td className="min-w-[165px]">
                             <Select
                               value={rowData.divisiKerja || "__DEFAULT__"}
                               onValueChange={(value) =>
@@ -773,20 +741,25 @@ export default function NewAttendancePage() {
                                 })
                               }
                             >
-                              <SelectTrigger className="text-xs">
+                              <SelectTrigger>
                                 <SelectValue placeholder="Default" />
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="__DEFAULT__">(Default: {employee.departemen})</SelectItem>
+                                <SelectItem value="__DEFAULT__">
+                                  (Default: {employee.departemen})
+                                </SelectItem>
                                 {masterDivisiList.map((div) => (
                                   <SelectItem key={div.id} value={div.nama}>
-                                    {div.nama} {div.gajiPerHari ? `(Rp ${div.gajiPerHari.toLocaleString("id-ID")})` : ""}
+                                    {div.nama}{" "}
+                                    {div.gajiPerHari
+                                      ? `(Rp ${div.gajiPerHari.toLocaleString("id-ID")})`
+                                      : ""}
                                   </SelectItem>
                                 ))}
                               </SelectContent>
                             </Select>
-                          </TableCell>
-                          <TableCell>
+                          </td>
+                          <td className="min-w-[165px]">
                             <Select
                               value={rowData.divisiKerjaKedua || "__NONE__"}
                               onValueChange={(value) =>
@@ -795,123 +768,105 @@ export default function NewAttendancePage() {
                                 })
                               }
                             >
-                              <SelectTrigger className="text-xs">
+                              <SelectTrigger>
                                 <SelectValue placeholder="Tidak split" />
                               </SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="__NONE__">(Tidak Split)</SelectItem>
+                                <SelectItem value="__NONE__">(Tidak split)</SelectItem>
                                 {masterDivisiList.map((div) => (
                                   <SelectItem key={div.id} value={div.nama}>
-                                    {div.nama} {div.gajiPerHari ? `(Rp ${div.gajiPerHari.toLocaleString("id-ID")})` : ""}
+                                    {div.nama}{" "}
+                                    {div.gajiPerHari
+                                      ? `(Rp ${div.gajiPerHari.toLocaleString("id-ID")})`
+                                      : ""}
                                   </SelectItem>
                                 ))}
                               </SelectContent>
                             </Select>
-                          </TableCell>
-                          <TableCell>
+                          </td>
+                          <td>
                             <input
                               type="checkbox"
+                              aria-label={`Lembur ${employee.namaLengkap}`}
                               checked={Boolean(rowData.lembur)}
                               onChange={(e) =>
                                 updateAbsensi(employee.id, {
                                   lembur: e.target.checked,
                                 })
                               }
-                              className="w-4 h-4"
+                              className="h-[18px] w-[18px]"
+                              style={{ accentColor: "var(--accent)" }}
                             />
-                          </TableCell>
-                          <TableCell>
-                            <span className="inline-flex min-w-14 justify-center rounded-md border border-zinc-200 bg-zinc-50 px-2 py-1 text-sm font-medium text-zinc-700">
+                          </td>
+                          <td>
+                            <span className="hrd-tag">
                               {hitungHariEfektif(rowData.status, rowData.lembur)}
                             </span>
-                          </TableCell>
-                          <TableCell>
-                            {["IZIN", "SAKIT", "ALPA", "LIBUR"].includes(rowData.status) ? (
-                              <div className="space-y-1">
-                                <Label className="text-xs text-zinc-500">Keterangan (opsional)</Label>
-                                <Input
-                                  value={rowData.keterangan}
-                                  onChange={(e) =>
-                                    updateAbsensi(employee.id, {
-                                      keterangan: e.target.value,
-                                    })
-                                  }
-                                  placeholder="Contoh: sakit, keperluan keluarga, dll"
-                                />
-                              </div>
+                          </td>
+                          <td className="min-w-[180px]">
+                            {["IZIN", "SAKIT", "ALPA", "LIBUR"].includes(
+                              rowData.status
+                            ) ? (
+                              <Input
+                                value={rowData.keterangan}
+                                onChange={(e) =>
+                                  updateAbsensi(employee.id, {
+                                    keterangan: e.target.value,
+                                  })
+                                }
+                                placeholder="Keterangan (opsional)"
+                              />
                             ) : (
-                              <span className="text-sm text-zinc-400">-</span>
+                              <span className="dim">-</span>
                             )}
-                          </TableCell>
-                        </TableRow>
+                          </td>
+                        </tr>
                       );
                     })
                   )}
-                </TableBody>
-              </Table>
+                </tbody>
+              </table>
             </div>
-          </CardContent>
-        </Card>
+          </BentoTile>
+        </BentoGrid>
 
-        <div className="flex justify-end gap-4">
-          <Button type="button" variant="outline" onClick={() => router.back()}>
-            Batal
-          </Button>
-          <Button
+        <StickyActionBar>
+          <button
             type="button"
-            variant="outline"
+            className="hrd-btn"
+            onClick={() => router.back()}
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            className="hrd-btn"
             onClick={() => router.push("/dashboard/attendance")}
           >
-            Lihat Data Absensi
-          </Button>
-          <Button type="submit" disabled={isLoading || displayedEmployees.length === 0}>
-            {isLoading ? (
-              <>
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
-                Mengirim...
-              </>
-            ) : (
-              <>
-                <Save className="h-4 w-4 mr-2" />
-                Simpan Absensi Massal
-              </>
-            )}
-          </Button>
-        </div>
+            Lihat data absensi
+          </button>
+          <button
+            type="submit"
+            className="hrd-btn primary"
+            disabled={isLoading || displayedEmployees.length === 0}
+          >
+            {isLoading ? "Mengirim..." : "Simpan absensi massal"}
+          </button>
+        </StickyActionBar>
       </form>
 
       {saveToast && (
-        <div className="pointer-events-none fixed right-5 top-5 z-50">
-          <div
-            style={{ animation: "toastPop 220ms ease-out" }}
-            className={`flex items-center gap-2 rounded-md border px-4 py-3 text-sm shadow-lg animate-pulse ${
-              saveToast.type === "success"
-                ? "border-zinc-300 bg-zinc-50 text-zinc-800"
-                : "border-zinc-300 bg-zinc-50 text-zinc-800"
-            }`}
-          >
-            {saveToast.type === "success" ? (
-              <CheckCircle2 className="h-4 w-4" />
-            ) : (
-              <XCircle className="h-4 w-4" />
-            )}
-            <span>{saveToast.message}</span>
-          </div>
+        <div
+          role="status"
+          className={`hrd-tile fixed right-5 top-5 z-50 text-[14px] ${
+            saveToast.type === "success"
+              ? "border-[var(--ok)] text-[var(--ok)]"
+              : "border-[var(--danger)] text-[var(--danger)]"
+          }`}
+        >
+          {saveToast.message}
         </div>
       )}
-
-      <style jsx global>{`
-        @keyframes toastPop {
-          0% {
-            opacity: 0;
-            transform: translateY(-10px) scale(0.96);
-          }
-          100% {
-            opacity: 1;
-            transform: translateY(0) scale(1);
-          }
-        }
-      `}</style>
     </div>
   );
 }

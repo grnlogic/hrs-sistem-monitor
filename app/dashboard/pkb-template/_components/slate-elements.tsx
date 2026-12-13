@@ -144,7 +144,7 @@ export const Leaf = ({ attributes, children, leaf }: any) => {
     children = <u>{children}</u>;
   }
   if (leaf.code) {
-    children = <code className="rounded bg-zinc-100 px-1 py-0.5 text-xs font-semibold">{children}</code>;
+    children = <code className="hrd-ph">{children}</code>;
   }
   return (
     <span {...attributes}>

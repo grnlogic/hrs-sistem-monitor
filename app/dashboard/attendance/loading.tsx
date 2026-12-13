@@ -1,4 +1,5 @@
+import { LoadingSkeleton } from "@/components/ui/hrd";
+
 export default function Loading() {
-    return null
-  }
-  
+  return <LoadingSkeleton variant="table" />;
+}

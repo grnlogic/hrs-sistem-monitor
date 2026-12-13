@@ -3,13 +3,7 @@
 import { Button } from "@/components/ui/form/button";
 import { Input } from "@/components/ui/form/input";
 import { Label } from "@/components/ui/form/label";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/display/card";
+import { BentoTile } from "@/components/ui/hrd";
 
 type DangerZoneCardProps = {
   dangerLoading: "absensi" | "karyawan" | "gaji" | null;
@@ -37,17 +31,17 @@ export function DangerZoneCard({
   onResetDraftGajiNonStaff,
 }: DangerZoneCardProps) {
   return (
-    <Card className="border-zinc-200">
-      <CardHeader>
-        <CardTitle className="text-red-700">Danger Zone</CardTitle>
-        <CardDescription>
-          Aksi di bawah ini bersifat destruktif dan tidak dapat dibatalkan.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <div className="rounded-md border border-zinc-200 bg-zinc-50 p-4">
-          <p className="text-sm font-semibold text-red-800">1) Force Clear Seluruh Absensi</p>
-          <p className="text-xs text-red-700 mt-1">
+    <BentoTile title="Danger Zone" className="border-[var(--danger)]">
+      <p className="mb-4 text-[14px] text-[var(--ink2)]">
+        Aksi di bawah ini bersifat destruktif dan tidak dapat dibatalkan.
+      </p>
+
+      <div className="space-y-4">
+        <div className="border border-[var(--line)] bg-[var(--sunken)] p-4">
+          <p className="text-[14px] font-bold text-[var(--danger)]">
+            1) Force Clear Seluruh Absensi
+          </p>
+          <p className="mt-1 text-[14px] text-[var(--ink2)]">
             Menghapus semua data absensi dari seluruh karyawan.
           </p>
           <Button
@@ -61,9 +55,11 @@ export function DangerZoneCard({
           </Button>
         </div>
 
-        <div className="rounded-md border border-zinc-200 bg-zinc-50 p-4">
-          <p className="text-sm font-semibold text-red-800">2) Force Delete Seluruh Karyawan (by ID)</p>
-          <p className="text-xs text-red-700 mt-1">
+        <div className="border border-[var(--line)] bg-[var(--sunken)] p-4">
+          <p className="text-[14px] font-bold text-[var(--danger)]">
+            2) Force Delete Seluruh Karyawan (by ID)
+          </p>
+          <p className="mt-1 text-[14px] text-[var(--ink2)]">
             Menghapus seluruh data karyawan berdasarkan id karyawan, termasuk relasi data terkait.
           </p>
           <Button
@@ -77,14 +73,16 @@ export function DangerZoneCard({
           </Button>
         </div>
 
-        <div className="rounded-md border border-zinc-200 bg-zinc-50 p-4 space-y-3">
-          <p className="text-sm font-semibold text-red-800">3) Reset Draft Gaji Non-Staff ke Default</p>
-          <p className="text-xs text-red-700">
+        <div className="border border-[var(--line)] bg-[var(--sunken)] p-4 space-y-3">
+          <p className="text-[14px] font-bold text-[var(--danger)]">
+            3) Reset Draft Gaji Non-Staff ke Default
+          </p>
+          <p className="text-[14px] text-[var(--ink2)]">
             Menghapus draft gaji non-staff status Belum Dibayar pada periode tertentu. Data absensi tidak dihapus.
           </p>
 
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-            <div className="space-y-1">
+            <div className="hrd-field">
               <Label htmlFor="resetDraftPeriodeAwal">Periode Awal</Label>
               <Input
                 id="resetDraftPeriodeAwal"
@@ -93,7 +91,7 @@ export function DangerZoneCard({
                 onChange={(event) => onSetResetDraftPeriodeAwal(event.target.value)}
               />
             </div>
-            <div className="space-y-1">
+            <div className="hrd-field">
               <Label htmlFor="resetDraftPeriodeAkhir">Periode Akhir</Label>
               <Input
                 id="resetDraftPeriodeAkhir"
@@ -102,7 +100,7 @@ export function DangerZoneCard({
                 onChange={(event) => onSetResetDraftPeriodeAkhir(event.target.value)}
               />
             </div>
-            <div className="space-y-1">
+            <div className="hrd-field">
               <Label htmlFor="resetDraftKaryawanId">ID Karyawan (opsional)</Label>
               <Input
                 id="resetDraftKaryawanId"
@@ -122,7 +120,7 @@ export function DangerZoneCard({
             {dangerLoading === "gaji" ? "Mereset Draft Gaji..." : "Reset Draft Gaji Non-Staff"}
           </Button>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </BentoTile>
   );
 }

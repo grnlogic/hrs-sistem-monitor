@@ -1,6 +1,3 @@
-import { Button } from "@/components/ui/form/button";
-import { X, File as FileIcon } from "lucide-react";
-
 interface FilePreviewModalProps {
   previewFile: any;
   previewUrl: string | null;
@@ -16,54 +13,52 @@ export function FilePreviewModal({
 }: FilePreviewModalProps) {
   if (!previewFile) return null;
 
+  const handleClose = () => {
+    setPreviewFile(null);
+    if (previewUrl) {
+      URL.revokeObjectURL(previewUrl);
+      setPreviewUrl(null);
+    }
+  };
+
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-4 max-w-4xl w-full mx-4 max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between mb-3">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <section className="hrd-tile flex max-h-[90vh] w-[min(920px,100%)] flex-col">
+        <div className="hrd-tile-top">
           <div>
-            <h3 className="text-lg font-semibold">{previewFile.nama}</h3>
-            <p className="text-sm text-zinc-500">{previewFile.kategori} &bull; {previewFile.tipe}</p>
+            <h2>{previewFile.nama}</h2>
+            <span className="dim text-[14px]">
+              {previewFile.kategori} · {previewFile.tipe}
+            </span>
           </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => {
-              setPreviewFile(null);
-              if (previewUrl) {
-                URL.revokeObjectURL(previewUrl);
-                setPreviewUrl(null);
-              }
-            }}
-          >
-            <X className="h-5 w-5" />
-          </Button>
+          <button type="button" className="hrd-btn sm" onClick={handleClose}>
+            Tutup
+          </button>
         </div>
-        <div className="flex-1 overflow-auto flex items-center justify-center bg-zinc-50 rounded min-h-[300px]">
+
+        <div className="flex flex-1 min-h-[320px] items-center justify-center overflow-auto rounded-lg border border-[var(--line)] bg-[var(--sunken)] p-4">
           {!previewUrl ? (
-            <div className="flex flex-col items-center text-zinc-400">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-zinc-400 mb-2"></div>
-              <p>Memuat preview...</p>
-            </div>
-          ) : previewFile.tipe === 'image' ? (
+            <p className="dim m-0 text-[14px]">Memuat pratinjau...</p>
+          ) : previewFile.tipe === "image" ? (
+            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={previewUrl}
               alt={previewFile.nama}
-              className="max-w-full max-h-[70vh] object-contain"
+              className="max-h-[70vh] max-w-full object-contain"
             />
-          ) : previewFile.tipe === 'pdf' ? (
+          ) : previewFile.tipe === "pdf" ? (
             <iframe
               src={previewUrl}
-              className="w-full h-[70vh] border-0"
+              className="h-[70vh] w-full border-0 bg-white"
               title={previewFile.nama}
             />
           ) : (
-            <div className="flex flex-col items-center text-zinc-400">
-              <FileIcon className="h-16 w-16 mb-3" />
-              <p>Preview tidak tersedia untuk tipe file ini</p>
-            </div>
+            <p className="dim m-0 text-[14px]">
+              Pratinjau tidak tersedia untuk tipe file ini.
+            </p>
           )}
         </div>
-      </div>
+      </section>
     </div>
   );
 }

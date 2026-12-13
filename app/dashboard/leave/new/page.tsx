@@ -2,16 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/form/button";
 import { Input } from "@/components/ui/form/input";
-import { Label } from "@/components/ui/form/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
 import {
   Select,
   SelectContent,
@@ -19,10 +10,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/form/select";
-import { Textarea } from "@/components/ui/form/textarea";
-import { ArrowLeft, Save } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/feedback/alert";
 import { leaveAPI, employeeAPI } from "@/lib/api";
+import { PageHeader, BentoGrid, BentoTile, ErrorBanner } from "@/components/ui/hrd";
 
 export default function NewLeavePage() {
   const [employees, setEmployees] = useState<any[]>([]);
@@ -166,48 +155,41 @@ export default function NewLeavePage() {
     : 0;
 
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4">
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <Button variant="outline" size="icon" onClick={() => router.back()}>
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Ajukan Cuti</h1>
-          <p className="text-muted-foreground">Buat pengajuan cuti baru</p>
-        </div>
-      </div>
+    <div>
+      <PageHeader
+        backHref="/dashboard/leave"
+        backLabel="Kembali ke cuti"
+        title="Ajukan Cuti"
+        description="Buat pengajuan cuti baru"
+      />
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit}>
         {error && (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
+          <div className="mb-3.5">
+            <ErrorBanner message={error} />
+          </div>
         )}
 
         {success && (
-          <Alert className="border-zinc-200 bg-zinc-50">
-            <AlertDescription className="text-zinc-900">
-              {success}
-            </AlertDescription>
-          </Alert>
+          <div className="hrd-tile mb-3.5 border-[var(--ok)] text-[var(--ok)] text-[14px]">
+            {success}
+          </div>
         )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              Informasi Cuti
-            </CardTitle>
-            <CardDescription>Masukkan detail pengajuan cuti</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="employeeNip">Karyawan *</Label>
+        <BentoGrid>
+          <BentoTile
+            span={8}
+            title="Informasi cuti"
+            subtitle="Masukkan detail pengajuan cuti"
+          >
+            <div className="hrd-form">
+              <div className="hrd-field">
+                <label htmlFor="employeeNik">Karyawan *</label>
                 <select
+                  id="employeeNik"
                   name="employeeNik"
                   required
-                  className="w-full border rounded px-3 py-2"
+                  className="hrd-select"
                   defaultValue=""
                   onChange={(e) => handleEmployeeChange(e.target.value)}
                 >
@@ -219,8 +201,9 @@ export default function NewLeavePage() {
                   ))}
                 </select>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="leaveType">Jenis Cuti *</Label>
+
+              <div className="hrd-field">
+                <label>Jenis cuti *</label>
                 <Select
                   name="leaveType"
                   required
@@ -237,9 +220,10 @@ export default function NewLeavePage() {
                   </SelectContent>
                 </Select>
               </div>
+
               {selectedLeaveType === "CUTI_LAINNYA" && (
-                <div className="space-y-2 md:col-span-2">
-                  <Label htmlFor="customLeaveType">Nama Jenis Cuti *</Label>
+                <div className="hrd-field full">
+                  <label htmlFor="customLeaveType">Nama jenis cuti *</label>
                   <Input
                     id="customLeaveType"
                     value={customLeaveLabel}
@@ -249,8 +233,9 @@ export default function NewLeavePage() {
                   />
                 </div>
               )}
-              <div className="space-y-2">
-                <Label htmlFor="startDate">Tanggal Mulai *</Label>
+
+              <div className="hrd-field">
+                <label htmlFor="startDate">Tanggal mulai *</label>
                 <Input
                   id="startDate"
                   name="startDate"
@@ -260,8 +245,9 @@ export default function NewLeavePage() {
                   required
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="endDate">Tanggal Selesai *</Label>
+
+              <div className="hrd-field">
+                <label htmlFor="endDate">Tanggal selesai *</label>
                 <Input
                   id="endDate"
                   name="endDate"
@@ -271,141 +257,116 @@ export default function NewLeavePage() {
                   required
                 />
               </div>
-              <div className="space-y-2">
-                <Label>Durasi Cuti</Label>
-                <div className="flex items-center h-10 px-3 py-2 border border-input bg-background rounded-md">
-                  <span className="text-sm font-medium">{leaveDays} hari</span>
-                </div>
+
+              <div className="hrd-field">
+                <label htmlFor="leaveDays">Durasi cuti</label>
+                <input
+                  id="leaveDays"
+                  type="text"
+                  className="hrd-input"
+                  value={`${leaveDays} hari`}
+                  readOnly
+                />
+              </div>
+              <div />
+
+              <div className="hrd-field full">
+                <label htmlFor="reason">Alasan cuti *</label>
+                <textarea
+                  id="reason"
+                  name="reason"
+                  className="hrd-textarea"
+                  placeholder="Jelaskan alasan pengajuan cuti"
+                  rows={3}
+                  required
+                />
               </div>
             </div>
 
             {selectedLeaveType === "CUTI_TAHUNAN" && leaveInfo && (
-              <div
-                className={`text-sm rounded-md border px-3 py-2 ${
+              <p
+                className={`mt-3 mb-0 text-[14px] ${
                   Number(leaveInfo.sisaCuti || 0) > 0
-                    ? "border-zinc-200 bg-zinc-50 text-zinc-800"
-                    : "border-zinc-200 bg-zinc-50 text-red-700"
+                    ? "text-[var(--ok)]"
+                    : "text-[var(--danger)]"
                 }`}
               >
                 Sisa jatah cuti tahunan: {Number(leaveInfo.sisaCuti || 0)} hari
-              </div>
+              </p>
             )}
 
             {selectedLeaveType === "CUTI_MELAHIRKAN" && (
-              <p className="text-sm text-muted-foreground">
+              <p className="hrd-hint mt-3 mb-0">
                 Cuti melahirkan tidak memotong jatah cuti tahunan.
               </p>
             )}
 
-            <div className="space-y-2">
-              <Label htmlFor="reason">Alasan Cuti *</Label>
-              <Textarea
-                id="reason"
-                name="reason"
-                placeholder="Jelaskan alasan pengajuan cuti"
-                rows={3}
-                required
-              />
+            <div className="hrd-form-foot">
+              <button
+                type="button"
+                className="hrd-btn"
+                onClick={() => router.back()}
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="hrd-btn primary"
+                disabled={
+                  isLoading ||
+                  leaveDays === 0 ||
+                  (selectedLeaveType === "CUTI_TAHUNAN" &&
+                    leaveInfo &&
+                    (leaveInfo.sisaCuti === 0 || leaveDays > leaveInfo.sisaCuti))
+                }
+              >
+                {isLoading ? "Mengajukan..." : "Ajukan cuti"}
+              </button>
             </div>
-          </CardContent>
-        </Card>
+          </BentoTile>
 
-        {/* Informasi Sisa Cuti */}
-        {leaveInfo && (
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                Informasi Sisa Cuti
-              </CardTitle>
-              <CardDescription>
-                Status cuti karyawan untuk tahun ini
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div className="text-center p-4 bg-zinc-50 rounded-lg">
-                  <div className="text-2xl font-bold text-zinc-700">
-                    {leaveInfo.jumlahCutiTahunIni}
-                  </div>
-                  <div className="text-sm text-zinc-700">Hari Cuti Diambil</div>
-                </div>
-                <div className="text-center p-4 bg-zinc-50 rounded-lg">
-                  <div className="text-2xl font-bold text-zinc-700">
-                    {leaveInfo.sisaCuti}
-                  </div>
-                  <div className="text-sm text-zinc-700">Sisa Hari Cuti</div>
-                </div>
-                <div className="text-center p-4 bg-zinc-50 rounded-lg">
-                  <div className="text-2xl font-bold text-zinc-600">
-                    {leaveInfo.batasMaksimal}
-                  </div>
-                  <div className="text-sm text-zinc-600">Batas Maksimal</div>
-                </div>
+          <BentoTile span={4} title="Kuota cuti">
+            <div className="hrd-kv mt-3">
+              <div>
+                <span>Batas maksimal</span>
+                <b>
+                  {leaveInfo ? `${leaveInfo.batasMaksimal} hari kerja per tahun` : "12 hari kerja per tahun"}
+                </b>
               </div>
-              <div className="mt-4">
-                <div className="w-full bg-zinc-200 rounded-full h-3">
-                  <div
-                    className={`h-3 rounded-full ${
-                      leaveInfo.sisaCuti > 6
-                        ? "bg-zinc-500"
-                        : leaveInfo.sisaCuti > 3
-                        ? "bg-zinc-500"
-                        : "bg-zinc-500"
-                    }`}
-                    style={{
-                      width: `${leavePercent}%`,
-                    }}
-                  ></div>
-                </div>
-                <p className="text-xs text-zinc-500 mt-2 text-center">
-                  {leavePercent}% sisa hari cuti tersedia
+              <div>
+                <span>Sisa kuota karyawan terpilih</span>
+                {leaveInfo ? (
+                  <>
+                    <b>{leaveInfo.sisaCuti} hari kerja</b>
+                    <div className="hrd-prog">
+                      <i style={{ width: `${leavePercent}%` }} />
+                    </div>
+                    <span>
+                      {leavePercent}% tersisa · {leaveInfo.jumlahCutiTahunIni} hari diambil
+                    </span>
+                  </>
+                ) : (
+                  <b>Pilih karyawan terlebih dahulu</b>
+                )}
+              </div>
+              <div>
+                <span>Ketentuan</span>
+                <span className="hrd-hint">
+                  Jatah cuti tahunan 12 hari per tahun dan reset pada tahun baru.
+                </span>
+              </div>
+            </div>
+
+            {selectedLeaveType === "CUTI_TAHUNAN" &&
+              leaveInfo &&
+              leaveInfo.sisaCuti === 0 && (
+                <p className="mt-3 mb-0 text-[14px] text-[var(--danger)]" role="alert">
+                  Karyawan ini telah mencapai batas maksimal cuti tahunan (
+                  {leaveInfo.batasMaksimal} hari kerja).
                 </p>
-              </div>
-              <div className="mt-4 border rounded-lg p-4 bg-zinc-50">
-                <div className="text-sm font-medium mb-2">Catatan</div>
-                <p className="text-xs text-zinc-600">
-                  Jatah cuti tahunan mengikuti ketentuan perusahaan: 12 hari per tahun dan reset pada tahun baru.
-                </p>
-              </div>
-              {selectedLeaveType === "CUTI_TAHUNAN" && leaveInfo.sisaCuti === 0 && (
-                <Alert variant="destructive" className="mt-4">
-                  <AlertDescription>
-                    Karyawan ini telah mencapai batas maksimal cuti tahunan ({leaveInfo.batasMaksimal} hari kerja). Tidak dapat mengajukan cuti tahunan lagi untuk tahun ini.
-                  </AlertDescription>
-                </Alert>
               )}
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Submit Button */}
-        <div className="flex justify-end gap-4">
-          <Button type="button" variant="outline" onClick={() => router.back()}>
-            Batal
-          </Button>
-          <Button
-            type="submit"
-            disabled={
-              isLoading ||
-              leaveDays === 0 ||
-              (selectedLeaveType === "CUTI_TAHUNAN" &&
-                leaveInfo &&
-                (leaveInfo.sisaCuti === 0 || leaveDays > leaveInfo.sisaCuti))
-            }
-          >
-            {isLoading ? (
-              <>
-                <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2" />
-                Mengajukan...
-              </>
-            ) : (
-              <>
-                <Save className="h-4 w-4 mr-2" />
-                Ajukan Cuti
-              </>
-            )}
-          </Button>
-        </div>
+          </BentoTile>
+        </BentoGrid>
       </form>
     </div>
   );

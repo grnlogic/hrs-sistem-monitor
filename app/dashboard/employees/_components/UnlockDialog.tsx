@@ -8,7 +8,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/overlay/dialog";
-import { Alert, AlertDescription } from "@/components/ui/feedback/alert";
 
 interface UnlockDialogProps {
   open: boolean;
@@ -35,7 +34,7 @@ export function UnlockDialog({
 }: UnlockDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>Verifikasi Akses Data Sensitif</DialogTitle>
           <DialogDescription>
@@ -47,8 +46,10 @@ export function UnlockDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
+        <div className="hrd-field">
+          <label htmlFor="unlock-password">Password operator</label>
           <Input
+            id="unlock-password"
             type="password"
             placeholder="Masukkan password"
             value={unlockPassword}
@@ -59,20 +60,15 @@ export function UnlockDialog({
               }
             }}
           />
-
           {unlockError && (
-            <Alert variant="destructive">
-              <AlertDescription>{unlockError}</AlertDescription>
-            </Alert>
+            <span className="text-[14px] text-[var(--danger)]" role="alert">
+              {unlockError}
+            </span>
           )}
         </div>
 
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={onCancel}
-            disabled={isUnlocking}
-          >
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={onCancel} disabled={isUnlocking}>
             Batal
           </Button>
           <Button onClick={onUnlock} disabled={isUnlocking}>

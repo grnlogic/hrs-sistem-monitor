@@ -1,29 +1,27 @@
 import React from "react";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
+import { StatTile } from "@/components/ui/hrd";
 
 interface StatCardProps {
   title: string;
   value: string | number;
   description: string;
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
+  valueTone?: "default" | "ok" | "warn" | "danger";
 }
 
-export function StatCard({ title, value, description, icon }: StatCardProps) {
+export function StatCard({
+  title,
+  value,
+  description,
+  valueTone = "default",
+}: StatCardProps) {
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{title}</CardTitle>
-        {icon}
-      </CardHeader>
-      <CardContent>
-        <div className="text-2xl font-bold">{value}</div>
-        <p className="text-xs text-muted-foreground">{description}</p>
-      </CardContent>
-    </Card>
+    <StatTile
+      span={3}
+      label={title}
+      value={value}
+      note={description}
+      valueTone={valueTone}
+    />
   );
 }

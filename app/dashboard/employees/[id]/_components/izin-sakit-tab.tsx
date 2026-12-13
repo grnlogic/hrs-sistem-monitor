@@ -1,21 +1,10 @@
 import { useMemo } from "react";
-import { Button } from "@/components/ui/form/button";
+import { BentoGrid, BentoTile, StatTile } from "@/components/ui/hrd";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/display/table";
-import { formatIzinSakitTanggal, renderIzinSakitBadge, determineSubStatus } from "./utils";
+  formatIzinSakitTanggal,
+  renderIzinSakitBadge,
+  determineSubStatus,
+} from "./utils";
 
 interface IzinSakitTabProps {
   izinSakitHistory: any[];
@@ -30,8 +19,6 @@ export function IzinSakitTab({
   izinSakitFilter,
   setIzinSakitFilter,
 }: IzinSakitTabProps) {
-  
-  // Hitung statistik untuk kartu
   const stats = useMemo(() => {
     let izinCount = 0;
     let sakitCount = 0;
@@ -50,145 +37,96 @@ export function IzinSakitTab({
   }, [izinSakitHistory]);
 
   return (
-    <div className="space-y-4">
-      {/* Kartu Ringkasan Status */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="bg-blue-50/40 border-blue-100/80 shadow-sm">
-          <CardHeader className="pb-1 pt-4 px-4">
-            <CardDescription className="text-blue-600 font-semibold text-xs flex items-center gap-1">
-              <span>📝</span> Total Izin
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pb-4 px-4">
-            <span className="text-3xl font-extrabold text-blue-900">{stats.izinCount}</span>
-            <span className="text-xs text-blue-500 font-medium ml-1">Hari</span>
-          </CardContent>
-        </Card>
+    <BentoGrid>
+      <StatTile span={3} label="Total izin" value={stats.izinCount} note="Hari" />
+      <StatTile
+        span={3}
+        label="Total sakit"
+        value={stats.sakitCount}
+        valueTone="warn"
+        note="Hari"
+      />
+      <StatTile
+        span={3}
+        label="Total alpa"
+        value={stats.alpaCount}
+        valueTone={stats.alpaCount > 0 ? "danger" : "default"}
+        note="Hari"
+      />
+      <StatTile
+        span={3}
+        label="Total libur/off"
+        value={stats.liburCount}
+        note="Hari"
+      />
 
-        <Card className="bg-amber-50/40 border-amber-100/80 shadow-sm">
-          <CardHeader className="pb-1 pt-4 px-4">
-            <CardDescription className="text-amber-600 font-semibold text-xs flex items-center gap-1">
-              <span>🤒</span> Total Sakit
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pb-4 px-4">
-            <span className="text-3xl font-extrabold text-amber-900">{stats.sakitCount}</span>
-            <span className="text-xs text-amber-500 font-medium ml-1">Hari</span>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-red-50/40 border-red-100/80 shadow-sm">
-          <CardHeader className="pb-1 pt-4 px-4">
-            <CardDescription className="text-red-600 font-semibold text-xs flex items-center gap-1">
-              <span>❌</span> Total Alpa
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pb-4 px-4">
-            <span className="text-3xl font-extrabold text-red-900">{stats.alpaCount}</span>
-            <span className="text-xs text-red-500 font-medium ml-1">Hari</span>
-          </CardContent>
-        </Card>
-
-        <Card className="bg-zinc-50/40 border-zinc-200/60 shadow-sm">
-          <CardHeader className="pb-1 pt-4 px-4">
-            <CardDescription className="text-zinc-600 font-semibold text-xs flex items-center gap-1">
-              <span>🌴</span> Total Libur/Off
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="pb-4 px-4">
-            <span className="text-3xl font-extrabold text-zinc-800">{stats.liburCount}</span>
-            <span className="text-xs text-zinc-500 font-medium ml-1">Hari</span>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Riwayat Kehadiran Karyawan</CardTitle>
-          <CardDescription>
-            Data riwayat izin, sakit, alpa, atau libur/off kerja karyawan
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-1.5">
-            <Button
-              type="button"
-              size="sm"
-              variant={izinSakitFilter === "all" ? "default" : "outline"}
-              onClick={() => setIzinSakitFilter("all")}
-            >
-              Semua
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={izinSakitFilter === "IZIN" ? "default" : "outline"}
-              onClick={() => setIzinSakitFilter("IZIN")}
-            >
-              📝 Izin
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={izinSakitFilter === "SAKIT" ? "default" : "outline"}
-              onClick={() => setIzinSakitFilter("SAKIT")}
-            >
-              🤒 Sakit
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={izinSakitFilter === "ALPA" ? "default" : "outline"}
-              onClick={() => setIzinSakitFilter("ALPA")}
-            >
-              ❌ Alpa
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={izinSakitFilter === "LIBUR" ? "default" : "outline"}
-              onClick={() => setIzinSakitFilter("LIBUR")}
-            >
-              🌴 Libur
-            </Button>
+      <BentoTile
+        span={12}
+        title="Riwayat izin, sakit, alpa & libur"
+        subtitle="Data riwayat izin, sakit, alpa, atau libur kerja karyawan"
+      >
+        <div className="hrd-bar mb-3.5">
+          <div className="hrd-tabs" role="tablist">
+            {(
+              [
+                { key: "all", label: "Semua" },
+                { key: "IZIN", label: "Izin" },
+                { key: "SAKIT", label: "Sakit" },
+                { key: "ALPA", label: "Alpa" },
+                { key: "LIBUR", label: "Libur" },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                role="tab"
+                aria-current={izinSakitFilter === t.key ? "true" : undefined}
+                onClick={() => setIzinSakitFilter(t.key)}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
+        </div>
 
-          <div className="rounded-md border overflow-x-auto w-full">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-16">No</TableHead>
-                  <TableHead>Tanggal</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Keterangan</TableHead>
-                  <TableHead>Lembur</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredIzinSakitHistory.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center py-6 text-zinc-500 text-sm">
-                      Tidak ada riwayat kehadiran dengan status terfilter
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredIzinSakitHistory.map((item, index) => (
-                    <TableRow key={String(item.id)}>
-                      <TableCell>{index + 1}</TableCell>
-                      <TableCell className="font-medium">
-                        {formatIzinSakitTanggal(item.tanggal)}
-                      </TableCell>
-                      <TableCell>{renderIzinSakitBadge(item.status, item.keterangan || item.notes)}</TableCell>
-                      <TableCell>{item.keterangan || item.notes || "-"}</TableCell>
-                      <TableCell>{item.isLembur || item.lembur ? "Lembur" : "-"}</TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+        <div className="hrd-tbl">
+          <table>
+            <thead>
+              <tr>
+                <th>No</th>
+                <th>Tanggal</th>
+                <th>Status</th>
+                <th>Keterangan</th>
+                <th>Lembur</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredIzinSakitHistory.length === 0 ? (
+                <tr className="empty-row">
+                  <td colSpan={5}>
+                    Tidak ada riwayat kehadiran dengan status terfilter.
+                  </td>
+                </tr>
+              ) : (
+                filteredIzinSakitHistory.map((item, index) => (
+                  <tr key={String(item.id)}>
+                    <td>{index + 1}</td>
+                    <td className="strong">{formatIzinSakitTanggal(item.tanggal)}</td>
+                    <td>
+                      {renderIzinSakitBadge(
+                        item.status,
+                        item.keterangan || item.notes
+                      )}
+                    </td>
+                    <td className="dim">{item.keterangan || item.notes || "-"}</td>
+                    <td>{item.isLembur || item.lembur ? "Lembur" : "-"}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </BentoTile>
+    </BentoGrid>
   );
 }

@@ -1,415 +1,238 @@
 "use client";
 
-import * as React from "react";
+import { useState } from "react";
+import Link from "next/link";
 import Image from "next/image";
-import {
-  Calendar,
-  DollarSign,
-  Home,
-  LogOut,
-  Shield,
-  Users,
-  Clock,
-  AlertTriangle,
-  Factory,
-  ChevronUp,
-  Banknote,
-  FileText,
-  Settings,
-  ImageIcon,
-  Archive,
-  Building2,
-  Database,
-} from "lucide-react";
-import { useRouter, usePathname } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
+import { useTheme } from "@/components/providers/theme-provider";
+import { cn } from "@/lib/utils";
+import Logo from "@/app/image/png.png";
 
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarRail,
-  useSidebar,
-} from "@/components/ui/sidebar";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/overlay/dropdown-menu";
-import { removeAuthToken } from "@/lib/api";
-import { UserRole } from "@/lib/auth/roles";
-import { NAMA_PT } from "@/lib/constants/perusahaan";
-
-type MenuItem = {
-  title: string;
-  url: string;
-  icon: any;
-  description: string;
-};
-
-const menuItems: MenuItem[] = [
-  {
-    title: "Dashboard",
-    url: "/dashboard",
-    icon: Home,
-    description: "Ringkasan & Statistik",
-  },
-  {
-    title: "Karyawan",
-    url: "/dashboard/employees",
-    icon: Users,
-    description: "Data & PKB Karyawan",
-  },
-  {
-    title: "Absensi",
-    url: "/dashboard/attendance",
-    icon: Clock,
-    description: "Kehadiran Harian",
-  },
-  {
-    title: "Cuti",
-    url: "/dashboard/leave",
-    icon: Calendar,
-    description: "Pengajuan & Approval",
-  },
-  {
-    title: "Pelanggaran",
-    url: "/dashboard/violations",
-    icon: AlertTriangle,
-    description: "Catatan Pelanggaran",
-  },
-  {
-    title: "Galeri",
-    url: "/dashboard/galeri",
-    icon: ImageIcon,
-    description: "Dokumentasi Foto & Video",
-  },
-  {
-    title: "Arsip",
-    url: "/dashboard/arsip",
-    icon: Archive,
-    description: "Dokumen PDF, Word, Excel",
-  },
-  {
-    title: "Template PKB",
-    url: "/dashboard/pkb-template",
-    icon: FileText,
-    description: "Editor Template PKB",
-  },
+const menuItems = [
+  { title: "Dashboard", url: "/dashboard", short: "DB" },
+  { title: "Karyawan", url: "/dashboard/employees", short: "KY" },
+  { title: "Absensi", url: "/dashboard/attendance", short: "AB" },
+  { title: "Cuti", url: "/dashboard/leave", short: "CT" },
+  { title: "Pelanggaran", url: "/dashboard/violations", short: "PL" },
+  { title: "Galeri", url: "/dashboard/galeri", short: "GL" },
+  { title: "Arsip", url: "/dashboard/arsip", short: "AR" },
+  { title: "Template PKB", url: "/dashboard/pkb-template", short: "PK" },
 ];
 
-const gajiMenuItems: MenuItem[] = [
-  {
-    title: "Gaji Staff & Bulanan",
-    url: "/dashboard/salary/staff",
-    icon: Banknote,
-    description: "Staff & Karyawan Bulanan",
-  },
-  {
-    title: "Gaji Non-Staff",
-    url: "/dashboard/salary/non-staff",
-    icon: DollarSign,
-    description: "Upah Mingguan Pabrik",
-  },
-  {
-    title: "Rekapan Pembayaran",
-    url: "/dashboard/salary/rekapan",
-    icon: FileText,
-    description: "Arsip & Detail Rekapan Gaji",
-  },
-  {
-    title: "Piutang Karyawan",
-    url: "/dashboard/salary/loans",
-    icon: Banknote,
-    description: "Kelola Piutang & Pinjaman",
-  },
+const gajiMenuItems = [
+  { title: "Gaji Staff & Bulanan", url: "/dashboard/salary/staff", short: "GS" },
+  { title: "Gaji Non-Staff", url: "/dashboard/salary/non-staff", short: "GN" },
+  { title: "Rekapan Pembayaran", url: "/dashboard/salary/rekapan", short: "RK" },
+  { title: "Piutang Karyawan", url: "/dashboard/salary/loans", short: "PT" },
 ];
 
-const settingsMenuItems: MenuItem[] = [
-  {
-    title: "Master Divisi",
-    url: "/dashboard/settings/divisi",
-    icon: Building2,
-    description: "Kelola divisi & departemen",
-  },
-  {
-    title: "Manajemen User",
-    url: "/dashboard/settings/users",
-    icon: Settings,
-    description: "Kelola akun HRD & Akuntansi",
-  },
-  {
-    title: "Backup & Restore",
-    url: "/dashboard/settings",
-    icon: Database,
-    description: "Export & restore database SQL",
-  },
+const settingsMenuItems = [
+  { title: "Master Divisi", url: "/dashboard/settings/divisi", short: "DV" },
+  { title: "Manajemen User", url: "/dashboard/settings/users", short: "US" },
+  { title: "Backup & Restore", url: "/dashboard/settings", short: "ST" },
 ];
 
-export function AppSidebar() {
-  const router = useRouter();
+export function AppSidebar({
+  collapsed,
+  onToggleCollapse,
+}: {
+  collapsed: boolean;
+  onToggleCollapse: () => void;
+}) {
   const pathname = usePathname();
   const { data: session } = useSession();
-  const { isMobile, setOpenMobile } = useSidebar();
+  const { theme, toggleTheme } = useTheme();
+  const [accountOpen, setAccountOpen] = useState(false);
 
-  const user = React.useMemo(
-    () => ({
-      name: session?.user?.name || "Administrator",
-      email: session?.user?.email || "admin@padud.com",
-      role: (session?.user?.role || "HRD") as UserRole,
-    }),
-    [session]
-  );
-
+  const user = (session?.user as { name?: string; role?: string } | undefined) || {
+    name: "Admin",
+    role: "ADMIN",
+  };
   const isAccounting = user.role === "AKUNTANSI";
 
-  const handleLogout = async () => {
-    removeAuthToken();
-    await signOut({ redirect: false });
-    router.replace("/");
-    router.refresh();
-  };
-
-  const isMenuActive = (url: string) => {
-    if (url === "/dashboard") {
-      return pathname === "/dashboard" || pathname === "/dashboard/";
-    }
-
+  const isActive = (url: string) => {
+    if (url === "/dashboard") return pathname === "/dashboard";
+    if (url === "/dashboard/settings") return pathname === "/dashboard/settings";
     return pathname === url || pathname.startsWith(url + "/");
   };
 
+  const handleLogout = async () => {
+    localStorage.removeItem("hrd_token");
+    await signOut({ callbackUrl: "/" });
+  };
+
+  const roleLabel =
+    user.role === "ADMIN"
+      ? "Administrator"
+      : user.role === "HRD"
+        ? "HRD"
+        : user.role === "AKUNTANSI"
+          ? "Akuntansi"
+          : user.role || "Pengguna";
+
   return (
-    <Sidebar collapsible="icon" className="bg-sidebar-bg border-r border-sidebar-border">
-      {/* Header */}
-      <SidebarHeader className="bg-sidebar-bg border-b border-sidebar-border p-4 pb-3">
-        <div className="flex items-center gap-3 group-data-[collapsible=icon]:justify-center">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sidebar-surface shadow-sm">
+    <aside className="hrd-side" aria-label="Navigasi samping">
+      <div className={cn("hrd-brand", collapsed && "justify-center px-0")}>
+        <Link
+          href={isAccounting ? "/dashboard/salary/staff" : "/dashboard"}
+          className={cn("flex items-center gap-2.5 min-w-0", collapsed && "justify-center")}
+          title="PT Padud Jaya Putera"
+        >
+          <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--sunken)] p-1 flex items-center justify-center">
             <Image
-              src="/png.png"
-              alt="Logo"
-              width={20}
-              height={20}
-              className="brightness-0 invert object-contain"
+              src={Logo}
+              alt="Logo PT Padud Jaya Putera"
+              width={32}
+              height={32}
+              className="h-full w-full object-contain"
               priority
             />
           </div>
-          <div className="flex flex-col gap-0.5 overflow-hidden group-data-[collapsible=icon]:hidden">
-            <span className="text-[13px] font-bold leading-tight text-sidebar-text tracking-tight">
-              {NAMA_PT.PJP}
-            </span>
-            <span className="text-[9.5px] font-semibold uppercase tracking-[0.12em] leading-tight text-sidebar-text-muted">
-              Management System
-            </span>
-          </div>
-        </div>
-      </SidebarHeader>
+          {!collapsed && (
+            <div className="min-w-0">
+              <b className="truncate">PT Padud Jaya Putera</b>
+              <span className="truncate">Employee Monitoring System</span>
+            </div>
+          )}
+        </Link>
+      </div>
 
-      {/* Content */}
-      <SidebarContent className="px-2 py-3">
+      <nav className="hrd-nav" aria-label="Menu utama">
         {!isAccounting && (
           <>
-            {/* Menu Utama */}
-            <SidebarGroup className="p-0">
-              <SidebarGroupLabel className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-sidebar-text-muted px-2 mb-1 group-data-[collapsible=icon]:hidden">
-                <Shield size={10} className="opacity-50" />
-                Menu Utama
-              </SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu className="gap-0.5">
-                  {menuItems.map((item) => {
-                    const isActive = isMenuActive(item.url);
-                    return (
-                      <SidebarMenuItem key={item.title}>
-                        <SidebarMenuButton
-                          asChild
-                          tooltip={item.title}
-                          className="h-auto p-0 hover:bg-transparent data-[active=true]:bg-transparent"
-                        >
-                          <a
-                            href={item.url}
-                            onClick={() => { if (isMobile) setOpenMobile(false); }}
-                            className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-all duration-150
-                              ${isActive
-                                ? "bg-sidebar-surface text-sidebar-text border border-sidebar-border border-l-2 border-l-sidebar-active"
-                                : "text-sidebar-text-muted hover:text-sidebar-text hover:bg-sidebar-surface/50 border border-transparent"
-                              }`}
-                          >
-                            {/* Icon: always rendered for collapsed state, hidden text pushes it */}
-                            {isActive ? (
-                              <item.icon size={15} className="shrink-0 text-sidebar-text" />
-                            ) : (
-                              <item.icon size={15} className="shrink-0 text-sidebar-text-muted group-data-[collapsible=icon]:block hidden" />
-                            )}
-                            <span className="text-[13px] font-medium leading-tight whitespace-nowrap overflow-hidden text-ellipsis group-data-[collapsible=icon]:hidden">
-                              {item.title}
-                            </span>
-                          </a>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  })}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-
-            <div className="my-3 mx-2 border-t border-sidebar-border" />
+            {!collapsed && <div className="hrd-nav-group">Menu Utama</div>}
+            {menuItems.map((item) => {
+              const active = isActive(item.url);
+              return (
+                <Link
+                  key={item.url}
+                  href={item.url}
+                  aria-current={active ? "page" : undefined}
+                  title={item.title}
+                  className={cn(collapsed && "justify-center px-0")}
+                >
+                  {collapsed ? item.short : item.title}
+                </Link>
+              );
+            })}
+            <div className="hrd-nav-sep" aria-hidden="true" />
           </>
         )}
 
-        {/* Gaji */}
-        <SidebarGroup className="p-0">
-          <SidebarGroupLabel className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-sidebar-text-muted px-2 mb-1 group-data-[collapsible=icon]:hidden">
-            <DollarSign size={10} className="opacity-50" />
-            Penggajian
-          </SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu className="gap-0.5">
-              {gajiMenuItems.map((item) => {
-                const isActive = isMenuActive(item.url);
-                return (
-                  <SidebarMenuItem key={item.title}>
-                    <SidebarMenuButton
-                      asChild
-                      tooltip={item.title}
-                      className="h-auto p-0 hover:bg-transparent data-[active=true]:bg-transparent"
-                    >
-                      <a
-                        href={item.url}
-                        onClick={() => { if (isMobile) setOpenMobile(false); }}
-                        className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-all duration-150
-                          ${isActive
-                            ? "bg-sidebar-surface text-sidebar-text border border-sidebar-border border-l-2 border-l-sidebar-active"
-                            : "text-sidebar-text-muted hover:text-sidebar-text hover:bg-sidebar-surface/50 border border-transparent"
-                          }`}
-                      >
-                        {isActive ? (
-                          <item.icon size={15} className="shrink-0 text-sidebar-text" />
-                        ) : (
-                          <item.icon size={15} className="shrink-0 text-sidebar-text-muted group-data-[collapsible=icon]:block hidden" />
-                        )}
-                        <span className="text-[13px] font-medium leading-tight whitespace-nowrap overflow-hidden text-ellipsis group-data-[collapsible=icon]:hidden">
-                          {item.title}
-                        </span>
-                      </a>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                );
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-
-        {!isAccounting && (
-          <>
-            <div className="my-3 mx-2 border-t border-sidebar-border" />
-            {/* Pengaturan */}
-            <SidebarGroup className="p-0">
-              <SidebarGroupLabel className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-sidebar-text-muted px-2 mb-1 group-data-[collapsible=icon]:hidden">
-                <Settings size={10} className="opacity-50" />
-                Pengaturan
-              </SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu className="gap-0.5">
-                  {settingsMenuItems.map((item) => {
-                    const isActive = isMenuActive(item.url);
-                    return (
-                      <SidebarMenuItem key={item.title}>
-                        <SidebarMenuButton
-                          asChild
-                          tooltip={item.title}
-                          className="h-auto p-0 hover:bg-transparent data-[active=true]:bg-transparent"
-                        >
-                          <a
-                            href={item.url}
-                            onClick={() => { if (isMobile) setOpenMobile(false); }}
-                            className={`flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-all duration-150
-                              ${isActive
-                                ? "bg-sidebar-surface text-sidebar-text border border-sidebar-border border-l-2 border-l-sidebar-active"
-                                : "text-sidebar-text-muted hover:text-sidebar-text hover:bg-sidebar-surface/50 border border-transparent"
-                              }`}
-                          >
-                            {isActive ? (
-                              <item.icon size={15} className="shrink-0 text-sidebar-text" />
-                            ) : (
-                              <item.icon size={15} className="shrink-0 text-sidebar-text-muted group-data-[collapsible=icon]:block hidden" />
-                            )}
-                            <span className="text-[13px] font-medium leading-tight whitespace-nowrap overflow-hidden text-ellipsis group-data-[collapsible=icon]:hidden">
-                              {item.title}
-                            </span>
-                          </a>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  })}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          </>
-        )}
-      </SidebarContent>
-
-      {/* Footer */}
-      <SidebarFooter className="bg-sidebar-bg border-t border-sidebar-border p-3">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button className="flex w-full items-center gap-2.5 px-2.5 py-2 rounded-xl bg-sidebar-surface border border-sidebar-border hover:bg-sidebar-surface/80 transition-all duration-150 cursor-pointer group-data-[collapsible=icon]:justify-center">
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-surface text-[11px] font-bold text-sidebar-text-muted tracking-wider border border-sidebar-border">
-                {user?.name?.slice(0, 2).toUpperCase() || "AD"}
-              </div>
-              <div className="flex-1 overflow-hidden text-left group-data-[collapsible=icon]:hidden">
-                <div className="text-xs font-semibold text-sidebar-text leading-none mb-1 whitespace-nowrap overflow-hidden text-ellipsis">
-                  {user?.name || "Administrator"}
-                </div>
-                <div className="text-[10px] text-sidebar-text-muted leading-none whitespace-nowrap overflow-hidden text-ellipsis">
-                  {user?.email || "admin@padud.com"}
-                </div>
-              </div>
-              <ChevronUp
-                size={13}
-                className="ml-auto text-sidebar-text-muted group-data-[collapsible=icon]:hidden"
-              />
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            side="top"
-            align="start"
-            className="bg-sidebar-surface border border-sidebar-border shadow-xl w-[--radix-popper-anchor-width] min-w-52 mb-1 rounded-xl p-1.5"
-          >
-            <div className="px-2.5 pt-2 pb-1">
-              <div className="text-[9px] font-semibold uppercase tracking-[0.1em] text-sidebar-text-muted">
-                Akun Saya
-              </div>
-            </div>
-            <div className="px-2.5 py-2 text-xs font-semibold text-sidebar-text border-b border-sidebar-border mb-1">
-              {user?.name || "Administrator"}
-            </div>
-            <DropdownMenuItem
-              onClick={handleLogout}
-              className="flex items-center gap-2 px-2.5 py-2 rounded-lg cursor-pointer text-[13px] font-medium text-red-400 hover:bg-red-500/10 focus:bg-red-500/10"
+        {!collapsed && <div className="hrd-nav-group">Penggajian</div>}
+        {gajiMenuItems.map((item) => {
+          const active = isActive(item.url);
+          return (
+            <Link
+              key={item.url}
+              href={item.url}
+              aria-current={active ? "page" : undefined}
+              title={item.title}
+              className={cn(collapsed && "justify-center px-0")}
             >
-              <LogOut size={13} />
-              <span>Keluar dari akun</span>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+              {collapsed ? item.short : item.title}
+            </Link>
+          );
+        })}
 
-        <div className="flex items-center justify-center gap-1.5 mt-2.5 px-2 py-1.5 rounded-md bg-sidebar-surface/30 border border-sidebar-border/50 group-data-[collapsible=icon]:hidden">
-          <Factory size={9} className="text-sidebar-text-muted" />
-          <span className="text-[9px] font-medium text-sidebar-text-muted tracking-wider">
-            {NAMA_PT.PJP} · v1.0
-          </span>
-        </div>
-      </SidebarFooter>
+        {!isAccounting && (
+          <>
+            <div className="hrd-nav-sep" aria-hidden="true" />
+            {!collapsed && <div className="hrd-nav-group">Pengaturan</div>}
+            {settingsMenuItems.map((item) => {
+              const active = isActive(item.url);
+              return (
+                <Link
+                  key={item.url}
+                  href={item.url}
+                  aria-current={active ? "page" : undefined}
+                  title={item.title}
+                  className={cn(collapsed && "justify-center px-0")}
+                >
+                  {collapsed ? item.short : item.title}
+                </Link>
+              );
+            })}
+          </>
+        )}
+      </nav>
 
-      <SidebarRail />
-    </Sidebar>
+      <div className={cn("hrd-side-foot", collapsed && "justify-items-center px-0")}>
+        {!collapsed ? (
+          <>
+            <button
+              type="button"
+              className="hrd-link-btn flex w-full items-center justify-between text-left"
+              onClick={() => setAccountOpen((o) => !o)}
+              aria-expanded={accountOpen}
+            >
+              <div>
+                <b className="block text-[15px] text-[var(--ink)]">{user.name || "admin"}</b>
+                <span className="dim text-[14px]">{roleLabel}</span>
+              </div>
+              <span className="dim text-[14px]">{accountOpen ? "Tutup" : "Akun"}</span>
+            </button>
+
+            {accountOpen && (
+              <div className="rounded-lg border border-[var(--line)] bg-[var(--sunken)] p-2 grid gap-1">
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="hrd-btn danger sm w-full"
+                >
+                  Keluar
+                </button>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                className="hrd-link-btn"
+                onClick={toggleTheme}
+              >
+                Tema: {theme === "dark" ? "Gelap" : "Terang"}
+              </button>
+              <button
+                type="button"
+                className="hrd-link-btn hidden md:inline-flex items-center"
+                onClick={onToggleCollapse}
+                title="Perkecil sidebar"
+              >
+                Perkecil
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="grid gap-1 w-full justify-items-center">
+            <button
+              type="button"
+              className="hrd-btn sm w-full"
+              onClick={onToggleCollapse}
+              title="Perbesar sidebar"
+            >
+              Buka
+            </button>
+            <button
+              type="button"
+              className="hrd-btn sm w-full"
+              onClick={toggleTheme}
+              title={`Tema: ${theme === "dark" ? "Gelap" : "Terang"}`}
+            >
+              {theme === "dark" ? "Glp" : "Trg"}
+            </button>
+            <button
+              type="button"
+              className="hrd-btn danger sm w-full"
+              onClick={handleLogout}
+              title="Keluar"
+            >
+              Out
+            </button>
+          </div>
+        )}
+      </div>
+    </aside>
   );
 }

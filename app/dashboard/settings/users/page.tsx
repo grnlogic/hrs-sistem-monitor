@@ -4,7 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { Alert, AlertDescription } from "@/components/ui/feedback/alert";
+import {
+  ErrorBanner,
+  LoadingSkeleton,
+  PageHeader,
+} from "@/components/ui/hrd";
 import {
   LokasiCode,
   SystemRole,
@@ -583,33 +587,26 @@ export default function UserManagementPage() {
   };
 
   if (!isHRD) {
-    return (
-      <div className="p-6">
-        <Alert>
-          <AlertDescription>Memuat akses manajemen user...</AlertDescription>
-        </Alert>
-      </div>
-    );
+    return <LoadingSkeleton variant="table" />;
   }
 
   return (
-    <div className="p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Pengaturan · Manajemen User</h1>
-        <p className="text-sm text-muted-foreground">
-          HRD dapat membuat akun baru, edit akun, dan nonaktifkan akun user.
-        </p>
-      </div>
+    <div className="space-y-4">
+      <PageHeader
+        backHref="/dashboard/settings"
+        backLabel="← Pengaturan"
+        title="Manajemen User"
+        description="HRD dapat membuat akun baru, edit akun, dan nonaktifkan akun user."
+      />
 
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      )}
+      {error && <ErrorBanner message={error} />}
       {message && (
-        <Alert>
-          <AlertDescription>{message}</AlertDescription>
-        </Alert>
+        <section
+          role="status"
+          className="hrd-tile border-l-2 border-l-[var(--ok)]"
+        >
+          <p className="text-[14px] text-[var(--ink)]">{message}</p>
+        </section>
       )}
 
       <UserFormCard

@@ -1,18 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { Badge } from "@/components/ui/display/badge";
-import { Button } from "@/components/ui/form/button";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/display/table";
+  BentoGrid,
+  BentoTile,
+  StatusText,
+  StickyActionBar,
+  Tag,
+} from "@/components/ui/hrd";
 import { formatCurrency } from "@/lib/utils";
-import { ArrowLeft, ArrowRight, Settings } from "lucide-react";
 import { NonStaffMasterDataFixDialog } from "./nonstaff-master-datafix-dialog";
 import {
   type SalaryRow,
@@ -49,151 +45,149 @@ export function StaffStep2BonusPotongan(props: StaffStep2Props) {
   const [dataFixOpen, setDataFixOpen] = React.useState(false);
 
   return (
-    <section className="rounded-lg border bg-card p-4">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-base font-semibold">
-          Fase 2. Input Bonus &amp; Potongan
-        </h2>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setDataFixOpen(true)}
-          className="gap-1.5 self-start sm:self-auto"
+    <>
+      <BentoGrid>
+        <BentoTile
+          span={12}
+          title="Fase 2: Input Bonus & Potongan"
+          topRight={
+            <button
+              type="button"
+              className="hrd-btn sm"
+              onClick={() => setDataFixOpen(true)}
+            >
+              Setting Data Fix
+            </button>
+          }
         >
-          <Settings className="h-4 w-4" />
-          Setting Data Fix
-        </Button>
-      </div>
+          <div className="hrd-tbl">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nama</th>
+                  <th>Divisi</th>
+                  <th className="right tabular-nums">Gaji Pokok</th>
+                  <th className="right tabular-nums">Total Bonus</th>
+                  <th className="right tabular-nums">Total Potongan</th>
+                  <th className="right tabular-nums">Gaji Bersih</th>
+                  <th>Status Input</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {generatedRows.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="text-[var(--ink2)]">
+                      Belum ada data generate untuk periode ini.
+                    </td>
+                  </tr>
+                )}
+                {generatedRows.map((row) => {
+                  const calc = calculatedRow(row);
+                  const isPaid =
+                    (row.statusPembayaran || "").toLowerCase() === "dibayar";
+                  const readOnly = phase2ReadOnly || isPaid;
 
-      <div className="mt-4 overflow-x-auto rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nama</TableHead>
-              <TableHead>Divisi</TableHead>
-              <TableHead>Gaji Pokok</TableHead>
-              <TableHead>Total Bonus</TableHead>
-              <TableHead>Total Potongan</TableHead>
-              <TableHead>Gaji Bersih</TableHead>
-              <TableHead>Status Input</TableHead>
-              <TableHead>Aksi</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {generatedRows.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={8}>
-                  Belum ada data generate untuk periode ini.
-                </TableCell>
-              </TableRow>
-            )}
-            {generatedRows.map((row) => {
-              const calc = calculatedRow(row);
-              const isPaid = (row.statusPembayaran || "").toLowerCase() === "dibayar";
-              const readOnly = phase2ReadOnly || isPaid;
+                  return (
+                    <tr key={row.id}>
+                      <td className="font-medium text-[var(--ink)]">
+                        {row.nama}
+                      </td>
+                      <td>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span>{row.divisi}</span>
+                          {!String(row.divisi || "")
+                            .toLowerCase()
+                            .includes("staff") && (
+                            <Tag className="border-[var(--warn)] text-[var(--warn)]">
+                              Non-Staff (Bulanan)
+                            </Tag>
+                          )}
+                        </div>
+                      </td>
+                      <td className="right tabular-nums">{formatCurrency(calc.gajiPokok)}</td>
+                      <td className="right tabular-nums">{formatCurrency(calc.totalBonus)}</td>
+                      <td className="right tabular-nums">
+                        {formatCurrency(calc.totalPotongan)}
+                      </td>
+                      <td className="right tabular-nums font-medium text-[var(--ink)]">
+                        {formatCurrency(calc.gajiBersih)}
+                      </td>
+                      <td>
+                        {isPaid ? (
+                          <StatusText tone="ok">Sudah Dibayar</StatusText>
+                        ) : inputDoneBySalaryId[row.id] ? (
+                          <StatusText tone="ok">Selesai</StatusText>
+                        ) : (
+                          <StatusText tone="warn">Belum</StatusText>
+                        )}
+                      </td>
+                      <td>
+                        {isPaid ? (
+                          <button
+                            type="button"
+                            disabled
+                            className="hrd-btn sm"
+                            title="Gaji sudah dibayar, data bonus/potongan tidak dapat diubah"
+                          >
+                            Sudah Dibayar
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => openInputDialog(row)}
+                            className="hrd-btn sm"
+                          >
+                            {readOnly ? "Lihat" : "Input"}
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </BentoTile>
+      </BentoGrid>
 
-              return (
-                <TableRow key={row.id}>
-                  <TableCell>{row.nama}</TableCell>
-                  <TableCell>
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      <span>{row.divisi}</span>
-                      {!String(row.divisi || "").toLowerCase().includes("staff") && (
-                        <Badge className="border-amber-300 bg-amber-50 text-amber-800 text-[10px] py-0 px-1.5 font-normal">
-                          Non-Staff (Bulanan)
-                        </Badge>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>{formatCurrency(calc.gajiPokok)}</TableCell>
-                  <TableCell>{formatCurrency(calc.totalBonus)}</TableCell>
-                  <TableCell>{formatCurrency(calc.totalPotongan)}</TableCell>
-                  <TableCell className="font-medium">
-                    {formatCurrency(calc.gajiBersih)}
-                  </TableCell>
-                  <TableCell>
-                    {isPaid ? (
-                      <Badge className="border-emerald-300 bg-emerald-100 text-emerald-800 hover:bg-emerald-100">
-                        Sudah Dibayar
-                      </Badge>
-                    ) : inputDoneBySalaryId[row.id] ? (
-                      <Badge>Selesai</Badge>
-                    ) : (
-                      <Badge variant="secondary">Belum</Badge>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    {isPaid ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled
-                        className="gap-2 opacity-60 cursor-not-allowed"
-                        title="Gaji sudah dibayar, data bonus/potongan tidak dapat diubah"
-                      >
-                        Sudah Dibayar
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => openInputDialog(row)}
-                        className="gap-2"
-                      >
-                        {readOnly ? "Lihat" : "Input"}
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
-
-      <div className="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 pt-4 border-t">
-        <Button
+      <StickyActionBar>
+        <button
           type="button"
-          variant="outline"
-          size="lg"
+          className="hrd-btn"
           onClick={() => setActiveStep(1)}
-          className="w-full md:w-auto gap-2"
         >
-          <ArrowLeft className="w-4 h-4" /> Kembali ke Fase 1
-        </Button>
+          Kembali ke Fase 1
+        </button>
 
         {allInputDone ? (
-          <Button
+          <button
+            type="button"
+            className="hrd-btn primary"
             onClick={() => setActiveStep(3)}
             disabled={!canPhase2Action}
-            size="lg"
-            className="w-full md:w-auto gap-2"
           >
-            Lanjut ke Export{" "}
-            <ArrowRight className="w-4 h-4" />
-          </Button>
+            Lanjut ke Export
+          </button>
         ) : (
           generatedRows.length > 0 && (
-            <Button
+            <button
               type="button"
-              variant="outline"
+              className="hrd-btn"
               onClick={onMarkAllDone}
               disabled={!canPhase2Action}
-              size="lg"
-              className="w-full md:w-auto"
             >
               Tandai Semua Selesai (Tanpa Penyesuaian)
-            </Button>
+            </button>
           )
         )}
-      </div>
+      </StickyActionBar>
 
       <NonStaffMasterDataFixDialog
         isOpen={dataFixOpen}
         onClose={() => setDataFixOpen(false)}
         onDataUpdated={onDataFixUpdated}
       />
-    </section>
+    </>
   );
 }

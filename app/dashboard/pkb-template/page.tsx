@@ -4,26 +4,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createEditor, Descendant, Editor, Element as SlateElement, Text, Transforms } from "slate";
 import { Editable, ReactEditor, Slate, withReact } from "slate-react";
 import { withHistory } from "slate-history";
-import { Button } from "@/components/ui/form/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
-import { Alert, AlertDescription } from "@/components/ui/feedback/alert";
-import {
-  Loader2,
-  RotateCcw,
-  Save,
-} from "lucide-react";
 import { DEFAULT_PKB_TEMPLATE_NODES } from "@/lib/pkb-template-default";
 
 import { Element, Leaf } from "./_components/slate-elements";
 import { EditorToolbar } from "./_components/editor-toolbar";
 import { PlaceholderPanel } from "./_components/placeholder-panel";
 import { UsageNotesCard } from "./_components/usage-notes-card";
+import { PageHeader, BentoGrid, BentoTile, ErrorBanner } from "@/components/ui/hrd";
 
 const LIST_TYPES = ["numbered-list", "bulleted-list"] as const;
 
@@ -568,138 +555,146 @@ export default function PKBTemplateEditorPage() {
     : "Belum pernah disimpan";
 
   return (
-    <div className="flex flex-1 flex-col gap-6 p-4">
-      <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Editor Template PKB</h1>
-          <p className="text-sm text-zinc-500">Template ini dipakai otomatis di Step 2 saat mencetak PKB.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="text-xs text-zinc-500">
-            Terakhir disimpan:
-            <span className="font-semibold text-zinc-700"> {statusLabel}</span>
-            {dirty && <span className="ml-2 text-zinc-600">(Perubahan belum disimpan)</span>}
-          </div>
-          <Button variant="outline" onClick={handleReset} disabled={loading || saving}>
-            <RotateCcw className="mr-2 h-4 w-4" /> Reset Default
-          </Button>
-          <Button onClick={handleSave} disabled={saving || loading || !dirty}>
-            {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            <Save className="mr-2 h-4 w-4" /> Simpan Template
-          </Button>
-        </div>
-      </div>
+    <div>
+      <PageHeader
+        title="Editor Template PKB"
+        description="Template ini dipakai otomatis di Step 2 saat mencetak PKB."
+        actions={
+          <>
+            <span className="dim self-center text-[14px]">
+              Terakhir disimpan: <b className="text-[var(--ink)]">{statusLabel}</b>
+              {dirty && " (belum disimpan)"}
+            </span>
+            <button
+              type="button"
+              className="hrd-btn"
+              onClick={handleReset}
+              disabled={loading || saving}
+            >
+              Reset default
+            </button>
+            <button
+              type="button"
+              className="hrd-btn primary"
+              onClick={handleSave}
+              disabled={saving || loading || !dirty}
+            >
+              {saving ? "Menyimpan..." : "Simpan template"}
+            </button>
+          </>
+        }
+      />
 
       {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
+        <div className="mb-3.5">
+          <ErrorBanner message={error} />
+        </div>
       )}
       {success && (
-        <Alert>
-          <AlertDescription>{success}</AlertDescription>
-        </Alert>
+        <div className="hrd-tile mb-3.5 border-[var(--ok)] text-[var(--ok)] text-[14px]">
+          {success}
+        </div>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-[2fr,1fr]">
-        <Card className="shadow-lg">
-          <CardHeader>
-            <CardTitle>Dokumen PKB</CardTitle>
-            <CardDescription>
-              Semua perubahan tersimpan sebagai template tunggal. Area edit sudah mengikuti kertas A4 agar posisi konten di editor lebih sama dengan hasil export/print.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {loading ? (
-              <div className="flex h-96 items-center justify-center text-zinc-500">
-                <Loader2 className="mr-2 h-5 w-5 animate-spin" /> Memuat template...
-              </div>
-            ) : (
-              <Slate
-                key={editorKey}
+      <BentoGrid>
+        <BentoTile
+          span={8}
+          title="Dokumen PKB"
+          subtitle="Perubahan tersimpan sebagai template tunggal. Area editor mengikuti kertas A4."
+        >
+          {loading ? (
+            <div className="h-[420px] rounded-lg border border-[var(--line)] bg-[var(--sunken)]" />
+          ) : (
+            <Slate
+              key={editorKey}
+              editor={editor}
+              initialValue={value}
+              onChange={(next) => {
+                setValue(next);
+                syncActiveSelection();
+                const hasDocumentChange = editor.operations.some(
+                  (op) => op.type !== "set_selection"
+                );
+                if (hasDocumentChange) {
+                  setDirty(true);
+                }
+              }}
+            >
+              <EditorToolbar
                 editor={editor}
-                initialValue={value}
-                onChange={(next) => {
-                  setValue(next);
-                  syncActiveSelection();
-                  const hasDocumentChange = editor.operations.some((op) => op.type !== "set_selection");
-                  if (hasDocumentChange) {
-                    setDirty(true);
-                  }
+                imageUploading={imageUploading}
+                activeImage={activeImage}
+                activeTable={activeTable}
+                activeSignature={activeSignature}
+                isMarkActive={isMarkActive}
+                isBlockActive={(ed, fmt) => isBlockActive(ed, fmt as BlockType)}
+                isAlignActive={(ed, align) => isAlignActive(ed, align as Alignment)}
+                toggleMark={toggleMark}
+                toggleBlock={(ed, fmt) => toggleBlock(ed, fmt as BlockType)}
+                setAlignment={(ed, align) => setAlignment(ed, align as Alignment)}
+                onInsertImageFromFile={insertImageFromFile}
+                onSetImageWidth={(width) => setImageWidth(editor, width)}
+                onSetImageAlign={(align) => setImageAlign(editor, align)}
+                onInsertTable={() => {
+                  insertTable(editor, 3, 2);
                 }}
-              >
-                <EditorToolbar
-                  editor={editor}
-                  imageUploading={imageUploading}
-                  activeImage={activeImage}
-                  activeTable={activeTable}
-                  activeSignature={activeSignature}
-                  isMarkActive={isMarkActive}
-                  isBlockActive={(ed, fmt) => isBlockActive(ed, fmt as BlockType)}
-                  isAlignActive={(ed, align) => isAlignActive(ed, align as Alignment)}
-                  toggleMark={toggleMark}
-                  toggleBlock={(ed, fmt) => toggleBlock(ed, fmt as BlockType)}
-                  setAlignment={(ed, align) => setAlignment(ed, align as Alignment)}
-                  onInsertImageFromFile={insertImageFromFile}
-                  onSetImageWidth={(width) => setImageWidth(editor, width)}
-                  onSetImageAlign={(align) => setImageAlign(editor, align)}
-                  onInsertTable={() => { insertTable(editor, 3, 2); }}
-                  onSetTableWidth={(width) => setTableWidth(editor, width)}
-                  onSetTableAlign={(align) => setTableAlign(editor, align)}
-                  onAddTableRow={() => addTableRow(editor)}
-                  onAddTableColumn={() => addTableColumn(editor)}
-                  onInsertSignature={() => { insertSignatureBoxes(editor); }}
-                  onSetSignatureWidth={(width) => setSignatureWidth(editor, width)}
-                  onSetSignatureAlign={(align) => setSignatureAlign(editor, align)}
-                  onSetDirty={setDirty}
-                />
+                onSetTableWidth={(width) => setTableWidth(editor, width)}
+                onSetTableAlign={(align) => setTableAlign(editor, align)}
+                onAddTableRow={() => addTableRow(editor)}
+                onAddTableColumn={() => addTableColumn(editor)}
+                onInsertSignature={() => {
+                  insertSignatureBoxes(editor);
+                }}
+                onSetSignatureWidth={(width) => setSignatureWidth(editor, width)}
+                onSetSignatureAlign={(align) => setSignatureAlign(editor, align)}
+                onSetDirty={setDirty}
+              />
 
-                <div className="rounded-2xl border border-zinc-200 bg-zinc-100 p-4">
-                  <div className="overflow-auto rounded-xl border border-zinc-200 bg-zinc-200/70 p-4">
-                    <div className="relative mx-auto h-[297mm] w-[210mm] overflow-hidden rounded-md bg-white shadow-xl">
-                      <div className="pointer-events-none absolute inset-[12mm] border border-dashed border-zinc-300" />
+              <div className="overflow-auto rounded-lg border border-[var(--line)] bg-[var(--sunken)] p-3">
+                <div
+                  className="hrd-paper relative mx-auto overflow-hidden"
+                  style={{ width: "min(210mm, 100%)", minHeight: "297mm" }}
+                >
+                  <div
+                    className="min-h-[260mm]"
+                    style={{
+                      fontFamily: "'Times New Roman', Times, serif",
+                      fontSize: "14px",
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    <Editable
+                      renderElement={renderElement}
+                      renderLeaf={renderLeaf}
+                      spellCheck={false}
+                      autoFocus
+                      className="pkb-editable min-h-full outline-none"
+                      onKeyDown={onKeyDown}
+                      onDrop={async (event) => {
+                        const files = Array.from(event.dataTransfer?.files ?? []);
+                        const imageFile = files.find((file) =>
+                          file.type.startsWith("image/")
+                        );
+                        if (!imageFile) return;
 
-                      <div
-                        className="absolute inset-[12mm] overflow-y-auto p-6"
-                        style={{
-                          fontFamily: "'Times New Roman', Times, serif",
-                          fontSize: "12px",
-                          lineHeight: 1.6,
-                        }}
-                      >
-                        <Editable
-                          renderElement={renderElement}
-                          renderLeaf={renderLeaf}
-                          spellCheck={false}
-                          autoFocus
-                          className="pkb-editable min-h-full"
-                          onKeyDown={onKeyDown}
-                          onDrop={async (event) => {
-                            const files = Array.from(event.dataTransfer?.files ?? []);
-                            const imageFile = files.find((file) => file.type.startsWith("image/"));
-                            if (!imageFile) return;
-
-                            event.preventDefault();
-                            const range = ReactEditor.findEventRange(editor, event);
-                            if (range) {
-                              Transforms.select(editor, range);
-                            }
-                            await insertImageFromFile(imageFile);
-                          }}
-                        />
-                      </div>
-                    </div>
+                        event.preventDefault();
+                        const range = ReactEditor.findEventRange(editor, event);
+                        if (range) {
+                          Transforms.select(editor, range);
+                        }
+                        await insertImageFromFile(imageFile);
+                      }}
+                    />
                   </div>
                 </div>
-              </Slate>
-            )}
-          </CardContent>
-        </Card>
+              </div>
+            </Slate>
+          )}
+        </BentoTile>
 
         <PlaceholderPanel onInsertPlaceholder={insertPlaceholder} />
-      </div>
-
-      <UsageNotesCard />
+        <UsageNotesCard />
+      </BentoGrid>
     </div>
   );
 }

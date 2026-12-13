@@ -1,13 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/form/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@/components/ui/display/card";
+import { BentoTile } from "@/components/ui/hrd";
 
 type LeaveQuotaCardProps = {
   isResettingLeaveQuota: boolean;
@@ -16,26 +10,21 @@ type LeaveQuotaCardProps = {
 
 export function LeaveQuotaCard({ isResettingLeaveQuota, onReset }: LeaveQuotaCardProps) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Pengaturan Cuti Tahunan</CardTitle>
-        <CardDescription>
-          Trigger manual reset jatah cuti tahunan untuk tahun berjalan (sementara manual).
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Button
-          type="button"
-          variant="outline"
-          onClick={onReset}
-          disabled={isResettingLeaveQuota}
-        >
-          {isResettingLeaveQuota ? "Mereset Jatah Tahunan..." : "Reset Jatah Tahunan"}
-        </Button>
-        <p className="text-xs text-muted-foreground mt-2">
-          Tombol ini hanya ditampilkan pada bulan Januari.
-        </p>
-      </CardContent>
-    </Card>
+    <BentoTile title="Pengaturan Cuti Tahunan">
+      <p className="mb-4 text-[14px] text-[var(--ink2)]">
+        Trigger manual reset jatah cuti tahunan untuk tahun berjalan (sementara manual).
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        onClick={onReset}
+        disabled={isResettingLeaveQuota}
+      >
+        {isResettingLeaveQuota ? "Mereset Jatah Tahunan..." : "Reset Jatah Tahunan"}
+      </Button>
+      <p className="mt-2 text-[14px] text-[var(--ink2)]">
+        Tombol ini hanya ditampilkan pada bulan Januari.
+      </p>
+    </BentoTile>
   );
 }

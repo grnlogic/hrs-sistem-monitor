@@ -2,26 +2,6 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSession } from "next-auth/react";
-import {
-  Archive,
-  FileSpreadsheet,
-  FileText,
-  Loader2,
-  RefreshCw,
-  Search,
-  Upload,
-  X,
-} from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/navigation/tabs";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
-import { Badge } from "@/components/ui/display/badge";
-import { Button } from "@/components/ui/form/button";
 import { Input } from "@/components/ui/form/input";
 import {
   Select,
@@ -31,6 +11,16 @@ import {
   SelectValue,
 } from "@/components/ui/form/select";
 import { galleryAPI, resolveMediaUrl, type GaleriItem, type GaleriTipeMedia } from "@/lib/api";
+import {
+  PageHeader,
+  BentoGrid,
+  BentoTile,
+  Tag,
+  TagList,
+  EmptyState,
+  ErrorBanner,
+  LoadingSkeleton,
+} from "@/components/ui/hrd";
 
 type Lokasi = "PJP" | "SP" | "PRIMA";
 type ArsipKind = "PDF" | "DOC" | "XLS" | "LAINNYA";
@@ -74,13 +64,6 @@ function kindLabel(kind: ArsipKind) {
   return "Lainnya";
 }
 
-function kindIcon(kind: ArsipKind) {
-  if (kind === "PDF") return <FileText className="h-4 w-4 text-red-600" />;
-  if (kind === "DOC") return <FileText className="h-4 w-4 text-zinc-700" />;
-  if (kind === "XLS") return <FileSpreadsheet className="h-4 w-4 text-zinc-600" />;
-  return <Archive className="h-4 w-4 text-muted-foreground" />;
-}
-
 function ArchivePreviewModal({
   group,
   onClose,
@@ -93,7 +76,6 @@ function ArchivePreviewModal({
   canDelete: boolean;
 }) {
   const overlayRef = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
   const [activeId, setActiveId] = useState<string>("");
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState("");
@@ -103,9 +85,7 @@ function ArchivePreviewModal({
   useEffect(() => {
     if (group) {
       setActiveId(group.items[0]?.id || "");
-      requestAnimationFrame(() => setVisible(true));
     } else {
-      setVisible(false);
       setActiveId("");
     }
   }, [group]);
@@ -199,7 +179,7 @@ function ArchivePreviewModal({
           setPreviewError(
             error instanceof Error
               ? error.message
-              : "Preview dokumen gagal dimuat. Silakan buka file asli.",
+              : "Preview dokumen gagal dimuat. Silakan buka file asli."
           );
         }
       } finally {
@@ -235,207 +215,160 @@ function ArchivePreviewModal({
     <div
       ref={overlayRef}
       onClick={handleOverlayClick}
-      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
-      style={{
-        background: visible ? "rgba(0,0,0,0.65)" : "rgba(0,0,0,0)",
-        transition: "background 0.25s ease",
-      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
     >
-      <div
-        className="relative flex w-full max-w-6xl flex-col rounded-t-2xl bg-background sm:h-[88vh] sm:rounded-2xl"
-        style={{
-          transform: visible ? "translateY(0)" : "translateY(100%)",
-          transition: "transform 0.3s cubic-bezier(0.4,0,0.2,1)",
-          boxShadow: "0 -8px 40px rgba(0,0,0,0.2)",
-        }}
-      >
-        <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-muted sm:hidden" />
-
-        {/* Header */}
-        <div className="flex shrink-0 items-center justify-between border-b px-5 py-4">
+      <section className="hrd-tile flex h-[88vh] w-[min(1120px,100%)] flex-col overflow-hidden p-0">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--line)] px-5 py-4">
           <div>
-            <h2 className="text-base font-semibold leading-none">{group.title}</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
+            <h2>{group.title}</h2>
+            <span className="dim text-[14px]">
               {group.items.length} file dalam kategori ini
-            </p>
+            </span>
           </div>
-          <button
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full border text-muted-foreground transition hover:bg-muted hover:text-foreground"
-            aria-label="Tutup"
-          >
-            <X className="h-4 w-4" />
+          <button type="button" className="hrd-btn sm" onClick={onClose}>
+            Tutup
           </button>
         </div>
 
-        {/* Body — flex-1 + min-h-0 agar tidak meluber keluar modal */}
-        <div className="grid min-h-0 flex-1 gap-0 overflow-hidden sm:grid-cols-[280px,1fr]">
-          {/* Sidebar daftar file */}
-          <div className="flex min-h-0 flex-col border-b sm:border-b-0 sm:border-r">
-            <div className="flex-1 overflow-y-auto p-3">
-              <div className="space-y-2">
-                {group.items.map((item) => {
-                  const kind = inferArsipKind(item);
-                  const isActive = item.id === activeItem?.id;
+        <div className="grid min-h-0 flex-1 overflow-hidden sm:grid-cols-[280px,1fr]">
+          <div className="flex min-h-0 flex-col border-b border-[var(--line)] sm:border-b-0 sm:border-r">
+            <div className="flex-1 overflow-y-auto p-3 grid gap-2 content-start">
+              {group.items.map((item) => {
+                const kind = inferArsipKind(item);
+                const isActive = item.id === activeItem?.id;
 
-                  return (
-                    <div
-                      key={item.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => setActiveId(item.id)}
-                      onKeyDown={(e) => e.key === "Enter" && setActiveId(item.id)}
-                      className={`rounded-lg border p-2.5 transition ${
-                        isActive ? "border-primary bg-primary/5" : "hover:bg-muted/50"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          {kindIcon(kind)}
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-medium">{item.judul}</p>
-                            <p className="text-[11px] text-muted-foreground">
-                              {new Date(item.createdAt).toLocaleDateString("id-ID", {
-                                day: "2-digit",
-                                month: "short",
-                                year: "numeric",
-                              })}
-                            </p>
-                          </div>
-                        </div>
-                        <Badge variant="outline" className="text-[10px]">
-                          {kindLabel(kind)}
-                        </Badge>
+                return (
+                  <div
+                    key={item.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setActiveId(item.id)}
+                    onKeyDown={(e) => e.key === "Enter" && setActiveId(item.id)}
+                    className={`rounded-lg border p-2.5 cursor-pointer grid gap-2 ${
+                      isActive
+                        ? "border-[var(--accent)] bg-[var(--sunken)]"
+                        : "border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--sunken)]"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium m-0 text-[14px]">
+                          {item.judul}
+                        </p>
+                        <p className="dim m-0 text-[14px]">
+                          {new Date(item.createdAt).toLocaleDateString("id-ID", {
+                            day: "2-digit",
+                            month: "short",
+                            year: "numeric",
+                          })}
+                        </p>
                       </div>
-
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        {item.lokasi ? (
-                          <span className="rounded-full border px-2 py-0.5 text-[10px] text-muted-foreground">
-                            {item.lokasi}
-                          </span>
-                        ) : null}
-                        {item.label ? (
-                          <span className="rounded-full border px-2 py-0.5 text-[10px] text-muted-foreground">
-                            {item.label}
-                          </span>
-                        ) : null}
-                      </div>
-
-                      <div className="mt-2 flex items-center justify-between gap-2">
-                        <a
-                          href={resolveMediaUrl(item.url)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-xs text-primary hover:underline"
-                        >
-                          Buka file
-                        </a>
-                        {canDelete ? (
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDelete(item.id);
-                            }}
-                            className="rounded-md px-2 py-1 text-xs text-destructive transition hover:bg-destructive/10"
-                          >
-                            Hapus
-                          </button>
-                        ) : null}
-                      </div>
+                      <Tag>{kindLabel(kind)}</Tag>
                     </div>
-                  );
-                })}
-              </div>
+
+                    <TagList>
+                      {item.lokasi && <Tag>{item.lokasi}</Tag>}
+                      {item.label && <Tag>{item.label}</Tag>}
+                    </TagList>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <a
+                        href={resolveMediaUrl(item.url)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[14px] font-medium text-[var(--accent)] hover:underline"
+                      >
+                        Buka file
+                      </a>
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDelete(item.id);
+                          }}
+                          className="hrd-btn sm danger"
+                        >
+                          Hapus
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
-          {/* Area preview — min-h-0 + overflow-hidden agar child bisa scroll sendiri */}
           <div className="flex min-h-0 flex-col p-3">
             {activeItem ? (
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border">
-                {/* Toolbar preview */}
-                <div className="flex shrink-0 items-center justify-between border-b px-3 py-2">
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-[var(--line)]">
+                <div className="flex shrink-0 items-center justify-between border-b border-[var(--line)] bg-[var(--sunken)] px-3 py-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    {kindIcon(currentKind)}
-                    <p className="truncate text-sm font-medium">{activeItem.judul}</p>
+                    <Tag>{kindLabel(currentKind)}</Tag>
+                    <p className="truncate text-[14px] font-medium m-0">
+                      {activeItem.judul}
+                    </p>
                   </div>
                   <a
                     href={resolveMediaUrl(activeItem.url)}
                     target="_blank"
                     rel="noreferrer"
-                    className="ml-3 shrink-0 text-xs text-primary hover:underline"
+                    className="ml-3 shrink-0 text-[14px] font-medium text-[var(--accent)] hover:underline"
                   >
                     Buka file asli
                   </a>
                 </div>
 
-                {/* Konten preview — ini yang harus scroll */}
-                <div className="min-h-0 flex-1 bg-muted/20">
+                <div className="min-h-0 flex-1 bg-[var(--paper)] text-[var(--paper-ink)]">
                   {currentKind === "PDF" ? (
                     <iframe
                       src={resolveMediaUrl(activeItem.url)}
-                      className="h-full w-full"
+                      className="h-full w-full border-0"
                       title={activeItem.judul}
                     />
                   ) : previewLoading ? (
-                    <div className="flex h-full items-center justify-center gap-2 text-sm text-muted-foreground">
-                      <Loader2 className="h-4 w-4 animate-spin" />
+                    <div className="flex h-full items-center justify-center p-6 text-[14px] text-[var(--ink2)]">
                       Menyiapkan preview dokumen...
                     </div>
                   ) : previewError ? (
-                    <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
+                    <div className="flex h-full items-center justify-center p-6 text-center text-[14px] text-[var(--danger)]">
                       {previewError}
                     </div>
                   ) : currentKind === "DOC" && docPreviewHtml ? (
-                    /*
-                     * FIX SCROLL DOCX:
-                     * - overflow-auto  → scroll both axis
-                     * - h-full         → isi penuh tinggi container
-                     * - touch-action   → izinkan scroll di mobile
-                     * - prose max-w-none → konten tidak terpotong
-                     */
                     <div
-                      className="h-full overflow-auto bg-background p-5"
+                      className="h-full overflow-auto p-5"
                       style={{ touchAction: "pan-x pan-y" }}
                     >
                       <div
-                        className="prose prose-sm max-w-none"
+                        className="prose prose-sm max-w-none text-[#17202B]"
                         dangerouslySetInnerHTML={{ __html: docPreviewHtml }}
                       />
                     </div>
                   ) : currentKind === "XLS" && sheetPreviewHtml ? (
-                    /*
-                     * FIX SCROLL EXCEL:
-                     * - overflow-auto  → scroll horizontal + vertikal
-                     * - h-full         → isi penuh tinggi container
-                     * - min-w-max pada inner div dihapus dari wrapper,
-                     *   cukup di table agar wrapper tetap bisa flex
-                     * - whitespace-nowrap pada td/th agar cell tidak wrap
-                     */
                     <div
-                      className="h-full overflow-auto bg-background p-5"
+                      className="h-full overflow-auto p-5"
                       style={{ touchAction: "pan-x pan-y" }}
                     >
                       <div
-                        className="w-max [&_table]:border-collapse [&_table]:text-sm [&_td]:whitespace-nowrap [&_td]:border [&_td]:px-3 [&_td]:py-1.5 [&_th]:whitespace-nowrap [&_th]:border [&_th]:bg-muted [&_th]:px-3 [&_th]:py-1.5"
+                        className="w-max text-[#17202B] [&_table]:border-collapse [&_table]:text-sm [&_td]:whitespace-nowrap [&_td]:border [&_td]:px-3 [&_td]:py-1.5 [&_th]:whitespace-nowrap [&_th]:border [&_th]:bg-slate-100 [&_th]:px-3 [&_th]:py-1.5"
                         dangerouslySetInnerHTML={{ __html: sheetPreviewHtml }}
                       />
                     </div>
                   ) : (
-                    <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
+                    <div className="flex h-full items-center justify-center p-6 text-center text-[14px] text-[var(--ink2)]">
                       Preview belum didukung untuk tipe ini. Silakan buka file asli.
                     </div>
                   )}
                 </div>
               </div>
             ) : (
-              <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+              <div className="flex h-full items-center justify-center text-[14px] text-[var(--ink2)]">
                 Tidak ada file untuk dipreview.
               </div>
             )}
           </div>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
@@ -451,47 +384,32 @@ function ArchiveGroupCard({
   const latestKind = latest ? inferArsipKind(latest) : "LAINNYA";
 
   return (
-    <div
+    <article
       role="button"
       tabIndex={0}
       onClick={onClick}
       onKeyDown={(e) => e.key === "Enter" && onClick()}
-      className="group cursor-pointer"
+      className="hrd-card cursor-pointer"
     >
-      <Card className="h-full transition-all duration-200 group-hover:-translate-y-1 group-hover:shadow-md">
-        <CardContent className="p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <div className="rounded-lg border bg-muted/50 p-2">{kindIcon(latestKind)}</div>
-              <div className="min-w-0">
-                <h3 className="truncate text-sm font-semibold">{group.title}</h3>
-                <p className="text-xs text-muted-foreground">{group.items.length} file</p>
-              </div>
-            </div>
-            <Badge variant="outline" className="text-[10px]">
-              {kindLabel(latestKind)}
-            </Badge>
-          </div>
+      <div className="hrd-thumb">{kindLabel(latestKind)}</div>
 
-          <div className="mt-3 flex flex-wrap gap-1">
-            {latest?.lokasi ? (
-              <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                {latest.lokasi}
-              </Badge>
-            ) : null}
-            {latest?.label ? (
-              <Badge variant="secondary" className="px-1.5 py-0 text-[10px]">
-                {latest.label}
-              </Badge>
-            ) : null}
-          </div>
+      <div className="top">
+        <b className="truncate">{group.title}</b>
+        <span className="dim shrink-0 text-[14px]">
+          {group.items.length} file · {kindLabel(latestKind)}
+        </span>
+      </div>
 
-          <p className="mt-3 text-[11px] text-muted-foreground">
-            Update terakhir {new Date(group.latestCreatedAt).toLocaleDateString("id-ID")}
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+      <TagList>
+        {latest?.lokasi && <Tag>{latest.lokasi}</Tag>}
+        {latest?.label && <Tag>{latest.label}</Tag>}
+      </TagList>
+
+      <span className="hrd-hint">
+        Update terakhir{" "}
+        {new Date(group.latestCreatedAt).toLocaleDateString("id-ID")}
+      </span>
+    </article>
   );
 }
 
@@ -507,38 +425,30 @@ function GroupedArchiveGrid({
   canDelete: boolean;
 }) {
   const [activeGroup, setActiveGroup] = useState<ArchiveGroup | null>(null);
-
   const handleClose = useCallback(() => setActiveGroup(null), []);
 
   if (loading) {
-    return (
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {Array.from({ length: 6 }).map((_, idx) => (
-          <div key={idx} className="overflow-hidden rounded-xl border bg-card p-4">
-            <div className="h-5 w-1/2 animate-pulse rounded bg-muted" />
-            <div className="mt-3 h-3 w-1/3 animate-pulse rounded bg-muted" />
-            <div className="mt-4 h-3 w-2/3 animate-pulse rounded bg-muted" />
-          </div>
-        ))}
-      </div>
-    );
+    return <LoadingSkeleton variant="cards" />;
   }
 
   if (groups.length === 0) {
     return (
-      <Card>
-        <CardContent className="p-10 text-center text-sm text-muted-foreground">
-          Belum ada arsip dokumen pada tab ini.
-        </CardContent>
-      </Card>
+      <EmptyState
+        title="Belum ada arsip dokumen pada tab ini."
+        description="Unggah dokumen PDF, Word, atau Excel melalui formulir di samping."
+      />
     );
   }
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="hrd-cards">
         {groups.map((group) => (
-          <ArchiveGroupCard key={group.key} group={group} onClick={() => setActiveGroup(group)} />
+          <ArchiveGroupCard
+            key={group.key}
+            group={group}
+            onClick={() => setActiveGroup(group)}
+          />
         ))}
       </div>
 
@@ -548,7 +458,9 @@ function GroupedArchiveGrid({
         onDelete={(id) => {
           onDelete(id);
           setActiveGroup((prev) =>
-            prev ? { ...prev, items: prev.items.filter((item) => item.id !== id) } : null,
+            prev
+              ? { ...prev, items: prev.items.filter((item) => item.id !== id) }
+              : null
           );
         }}
         canDelete={canDelete}
@@ -740,220 +652,195 @@ export default function ArsipPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 p-6">
-      <div className="space-y-1">
-        <h1 className="text-2xl font-bold tracking-tight">Arsip Dokumen</h1>
-        <p className="text-sm text-muted-foreground">
-          Penyimpanan dokumen perusahaan seperti PDF, Word, dan Excel dengan label serta preview.
-        </p>
-      </div>
+    <div>
+      <PageHeader
+        title="Arsip Dokumen"
+        description="Penyimpanan dokumen perusahaan seperti PDF, Word, dan Excel dengan label serta preview."
+      />
 
-      {isHRD ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Upload Arsip Baru</CardTitle>
-            <CardDescription>
-              Upload dokumen arsip dan kelompokkan berdasarkan judul kategori.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleUpload} className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2 md:col-span-2">
-                <label className="text-sm font-medium">Kategori Judul</label>
-                <Select value={judulSource} onValueChange={setJudulSource}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Pilih judul yang sudah ada atau buat baru" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NEW_TITLE_OPTION}>+ Input judul baru</SelectItem>
-                    {existingTitles.map((item) => (
-                      <SelectItem key={item} value={item}>
-                        {item}
+      {error && (
+        <div className="mb-3.5">
+          <ErrorBanner message={error} onRetry={() => void loadData(query)} />
+        </div>
+      )}
+
+      <BentoGrid>
+        {isHRD && (
+          <BentoTile
+            span={4}
+            title="Upload arsip baru"
+            subtitle="Semua file dalam satu proses masuk ke 1 kategori judul yang sama."
+          >
+            <form onSubmit={handleUpload}>
+              <div className="hrd-form cols1">
+                <div className="hrd-field">
+                  <label>Kategori judul</label>
+                  <Select value={judulSource} onValueChange={setJudulSource}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Pilih judul atau buat baru" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NEW_TITLE_OPTION}>
+                        + Input judul baru
                       </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                      {existingTitles.map((item) => (
+                        <SelectItem key={item} value={item}>
+                          {item}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
 
-              {judulSource === NEW_TITLE_OPTION ? (
-                <div className="space-y-2 md:col-span-2">
-                  <label className="text-sm font-medium">Judul Baru</label>
+                {judulSource === NEW_TITLE_OPTION ? (
+                  <div className="hrd-field">
+                    <label htmlFor="arsip-judul">Judul baru</label>
+                    <Input
+                      id="arsip-judul"
+                      value={judul}
+                      onChange={(e) => setJudul(e.target.value)}
+                      placeholder="Contoh: Kontrak Vendor 2026"
+                      required
+                    />
+                  </div>
+                ) : (
+                  <div className="hrd-field">
+                    <label htmlFor="arsip-judul-ro">Judul terpilih</label>
+                    <Input id="arsip-judul-ro" value={judulSource} readOnly />
+                  </div>
+                )}
+
+                <div className="hrd-field">
+                  <label htmlFor="arsip-label">Label (opsional)</label>
                   <Input
-                    value={judul}
-                    onChange={(e) => setJudul(e.target.value)}
-                    placeholder="Contoh: Kontrak Vendor 2026"
+                    id="arsip-label"
+                    list="existing-arsip-labels"
+                    value={label}
+                    onChange={(e) => setLabel(e.target.value)}
+                    placeholder="Contoh: Legal, Produksi"
+                  />
+                  <datalist id="existing-arsip-labels">
+                    {existingLabels.map((item) => (
+                      <option key={item} value={item} />
+                    ))}
+                  </datalist>
+                  {normalizedLabel && normalizedLabel !== label.trim() && (
+                    <span className="hrd-hint">
+                      Label akan disimpan sebagai: {normalizedLabel}
+                    </span>
+                  )}
+                </div>
+
+                <div className="hrd-field">
+                  <label>Lokasi</label>
+                  <Select value={lokasi} onValueChange={setLokasi}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Pilih lokasi" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {lokasiOptions.map((item) => (
+                        <SelectItem key={item} value={item}>
+                          {item}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="hrd-field">
+                  <label htmlFor="upload-arsip">File arsip</label>
+                  <Input
+                    id="upload-arsip"
+                    type="file"
+                    accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                    multiple
+                    onChange={(e) => setFiles(Array.from(e.target.files || []))}
                     required
                   />
-                </div>
-              ) : (
-                <div className="space-y-2 md:col-span-2">
-                  <label className="text-sm font-medium">Judul Terpilih</label>
-                  <Input value={judulSource} readOnly />
-                </div>
-              )}
-
-              <div className="space-y-2 md:col-span-2">
-                <p className="text-xs text-muted-foreground">
-                  Semua file pada satu proses upload akan masuk ke 1 kategori judul yang sama.
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Label (Opsional)</label>
-                <Input
-                  list="existing-arsip-labels"
-                  value={label}
-                  onChange={(e) => setLabel(e.target.value)}
-                  placeholder="Contoh: Legal, Produksi, Audit"
-                />
-                <datalist id="existing-arsip-labels">
-                  {existingLabels.map((item) => (
-                    <option key={item} value={item} />
-                  ))}
-                </datalist>
-                {normalizedLabel && normalizedLabel !== label.trim() ? (
-                  <p className="text-xs text-muted-foreground">
-                    Label akan disimpan sebagai: {normalizedLabel}
-                  </p>
-                ) : null}
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-sm font-medium">Lokasi</label>
-                <Select value={lokasi} onValueChange={setLokasi}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Pilih lokasi" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {lokasiOptions.map((item) => (
-                      <SelectItem key={item} value={item}>
-                        {item}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2 md:col-span-2">
-                <label className="text-sm font-medium">File Arsip</label>
-                <Input
-                  id="upload-arsip"
-                  type="file"
-                  accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-                  multiple
-                  onChange={(e) => setFiles(Array.from(e.target.files || []))}
-                  required
-                />
-                {files.length > 0 ? (
-                  <p className="text-xs text-muted-foreground">{files.length} file dipilih</p>
-                ) : null}
-              </div>
-
-              <div className="flex items-center justify-end gap-2 md:col-span-2">
-                <Button type="submit" disabled={uploading}>
-                  {uploading ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Upload className="mr-2 h-4 w-4" />
+                  {files.length > 0 && (
+                    <span className="hrd-hint">{files.length} file dipilih</span>
                   )}
-                  Upload Arsip
-                </Button>
+                </div>
+              </div>
+
+              <div className="hrd-form-foot">
+                <button
+                  type="submit"
+                  className="hrd-btn primary"
+                  disabled={uploading}
+                >
+                  {uploading ? "Mengupload..." : "Upload arsip"}
+                </button>
               </div>
             </form>
-          </CardContent>
-        </Card>
-      ) : null}
+          </BentoTile>
+        )}
 
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative w-full sm:max-w-sm">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                className="pl-9"
+        <BentoTile span={isHRD ? 8 : 12}>
+          <div className="hrd-bar mb-3.5">
+            <div className="grow">
+              <input
+                type="text"
+                className="hrd-input"
                 placeholder="Cari judul atau label"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && void loadData(query)}
               />
             </div>
-            <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={() => void loadData(query)}>
-                <Search className="mr-2 h-4 w-4" />
-                Cari
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setQuery("");
-                  void loadData("");
-                }}
-              >
-                <RefreshCw className="mr-2 h-4 w-4" />
-                Refresh
-              </Button>
-            </div>
+            <button
+              type="button"
+              className="hrd-btn"
+              onClick={() => void loadData(query)}
+            >
+              Cari
+            </button>
+            <button
+              type="button"
+              className="hrd-btn"
+              onClick={() => {
+                setQuery("");
+                void loadData("");
+              }}
+            >
+              Refresh
+            </button>
           </div>
-          {error ? <p className="mt-4 text-sm text-red-600">{error}</p> : null}
-        </CardContent>
-      </Card>
 
-      <Tabs value={activeTab} onValueChange={(val) => setActiveTab(val as ArsipFilter)}>
-        <TabsList>
-          <TabsTrigger value="SEMUA">
-            Semua
-          </TabsTrigger>
-          <TabsTrigger value="PDF">
-            PDF
-          </TabsTrigger>
-          <TabsTrigger value="DOC">
-            Word
-          </TabsTrigger>
-          <TabsTrigger value="XLS">
-            Excel
-          </TabsTrigger>
-        </TabsList>
+          <div className="hrd-tabs mb-3.5" role="tablist">
+            {(
+              [
+                { key: "SEMUA", label: "Semua" },
+                { key: "PDF", label: "PDF" },
+                { key: "DOC", label: "Word" },
+                { key: "XLS", label: "Excel" },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-current={activeTab === tab.key ? "true" : undefined}
+                onClick={() => setActiveTab(tab.key)}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
 
-        <TabsContent value="SEMUA" className="mt-4">
           <GroupedArchiveGrid
             groups={groupedItems}
             loading={loading}
             onDelete={handleDelete}
             canDelete={isHRD}
           />
-        </TabsContent>
 
-        <TabsContent value="PDF" className="mt-4">
-          <GroupedArchiveGrid
-            groups={groupedItems}
-            loading={loading}
-            onDelete={handleDelete}
-            canDelete={isHRD}
-          />
-        </TabsContent>
-
-        <TabsContent value="DOC" className="mt-4">
-          <GroupedArchiveGrid
-            groups={groupedItems}
-            loading={loading}
-            onDelete={handleDelete}
-            canDelete={isHRD}
-          />
-        </TabsContent>
-
-        <TabsContent value="XLS" className="mt-4">
-          <GroupedArchiveGrid
-            groups={groupedItems}
-            loading={loading}
-            onDelete={handleDelete}
-            canDelete={isHRD}
-          />
-        </TabsContent>
-      </Tabs>
-
-      <p className="text-sm text-muted-foreground">
-        Arsip Dokumen: {filteredItems.length} item dalam {groupedItems.length} kategori
-      </p>
+          <p className="dim m-0 mt-4 text-[14px]">
+            Arsip dokumen: {filteredItems.length} item dalam {groupedItems.length}{" "}
+            kategori
+          </p>
+        </BentoTile>
+      </BentoGrid>
     </div>
   );
 }

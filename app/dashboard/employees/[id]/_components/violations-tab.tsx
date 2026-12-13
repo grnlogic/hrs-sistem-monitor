@@ -1,18 +1,4 @@
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/display/table";
+import { BentoGrid, BentoTile } from "@/components/ui/hrd";
 
 interface ViolationsTabProps {
   violationHistory: any[];
@@ -20,51 +6,47 @@ interface ViolationsTabProps {
 
 export function ViolationsTab({ violationHistory }: ViolationsTabProps) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Riwayat Pelanggaran</CardTitle>
-        <CardDescription>
-          Catatan pelanggaran dan sanksi yang diberikan
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Tanggal</TableHead>
-              <TableHead>Jenis Pelanggaran</TableHead>
-              <TableHead>Deskripsi</TableHead>
-              <TableHead>Sanksi</TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {violationHistory.length === 0 ? (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center">
-                  Tidak ada data pelanggaran
-                </TableCell>
-              </TableRow>
-            ) : (
-              violationHistory.map((vio, idx) => (
-                <TableRow key={idx}>
-                  <TableCell className="font-medium">
-                    {vio.tanggalKejadian
-                      ? new Date(vio.tanggalKejadian).toLocaleDateString(
-                          "id-ID"
-                        )
-                      : "-"}
-                  </TableCell>
-                  <TableCell>{vio.jenisPelanggaran || "-"}</TableCell>
-                  <TableCell>{vio.catatan || "-"}</TableCell>
-                  <TableCell>{vio.jenisSanksi || "-"}</TableCell>
-                  <TableCell>{vio.tindakLanjut || "-"}</TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+    <BentoGrid>
+      <BentoTile
+        span={12}
+        title="Riwayat pelanggaran"
+        subtitle="Catatan pelanggaran dan sanksi yang diberikan"
+      >
+        <div className="hrd-tbl">
+          <table>
+            <thead>
+              <tr>
+                <th>Tanggal</th>
+                <th>Jenis pelanggaran</th>
+                <th>Deskripsi</th>
+                <th>Sanksi</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {violationHistory.length === 0 ? (
+                <tr className="empty-row">
+                  <td colSpan={5}>Tidak ada data pelanggaran.</td>
+                </tr>
+              ) : (
+                violationHistory.map((vio, idx) => (
+                  <tr key={idx}>
+                    <td className="strong">
+                      {vio.tanggalKejadian
+                        ? new Date(vio.tanggalKejadian).toLocaleDateString("id-ID")
+                        : "-"}
+                    </td>
+                    <td>{vio.jenisPelanggaran || "-"}</td>
+                    <td className="dim">{vio.catatan || "-"}</td>
+                    <td>{vio.jenisSanksi || "-"}</td>
+                    <td>{vio.tindakLanjut || "-"}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </BentoTile>
+    </BentoGrid>
   );
 }

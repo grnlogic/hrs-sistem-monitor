@@ -1,4 +1,4 @@
-import { Badge } from "@/components/ui/display/badge";
+import { StatusText, Tag } from "@/components/ui/hrd";
 
 export function getStatusBadge(status: string) {
   switch (status) {
@@ -6,60 +6,28 @@ export function getStatusBadge(status: string) {
     case "Hadir":
     case "Disetujui":
     case "Dibayar":
-      return (
-        <Badge variant="default" className="bg-zinc-100 text-zinc-900">
-          {status}
-        </Badge>
-      );
+      return <StatusText tone="ok">{status}</StatusText>;
     case "Terlambat":
     case "Pending":
-      return (
-        <Badge variant="secondary" className="bg-zinc-100 text-zinc-800">
-          {status}
-        </Badge>
-      );
+    case "Setengah Hari":
+    case "SETENGAH_HARI":
+      return <StatusText tone="warn">{status === "SETENGAH_HARI" ? "Setengah hari" : status}</StatusText>;
     case "Sakit":
     case "Ditolak":
-      return <Badge variant="destructive">{status}</Badge>;
+    case "Alpa":
+    case "Tidak Hadir":
+    case "TIDAK_HADIR":
+      return <StatusText tone="danger">{status === "TIDAK_HADIR" ? "Tidak hadir" : status}</StatusText>;
     case "Tidak Ada Absensi":
-      return (
-        <Badge className="border-[hsl(var(--warning)/0.35)] bg-[hsl(var(--warning)/0.16)] text-[hsl(var(--warning-foreground))] hover:bg-[hsl(var(--warning)/0.22)] border-dashed border-2">
-          Tidak Ada Absensi
-        </Badge>
-      );
+      return <StatusText tone="warn">Tidak ada absensi</StatusText>;
     default:
-      return <Badge variant="outline">{status}</Badge>;
+      return <StatusText tone="plain">{status}</StatusText>;
   }
 }
 
 export function getLokasiBadge(lokasi?: string | null) {
   const norm = String(lokasi || "").trim().toUpperCase();
-  switch (norm) {
-    case "PJP":
-      return (
-        <Badge variant="outline" className="border-blue-200 bg-blue-50 text-blue-700 font-semibold text-[11px] px-2 py-0.5">
-          PJP
-        </Badge>
-      );
-    case "SP":
-      return (
-        <Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700 font-semibold text-[11px] px-2 py-0.5">
-          SP
-        </Badge>
-      );
-    case "PRIMA":
-      return (
-        <Badge variant="outline" className="border-purple-200 bg-purple-50 text-purple-700 font-semibold text-[11px] px-2 py-0.5">
-          PRIMA
-        </Badge>
-      );
-    default:
-      return (
-        <Badge variant="outline" className="border-zinc-200 bg-zinc-50 text-zinc-600 text-[11px] px-2 py-0.5">
-          {lokasi || "Tidak diketahui"}
-        </Badge>
-      );
-  }
+  return <Tag>{norm || lokasi || "Tidak diketahui"}</Tag>;
 }
 
 export function getSalaryEffectiveLocation(salary: any): string {
@@ -89,37 +57,12 @@ export function determineSubStatus(status: string, keterangan?: string): string 
 
 export function renderIzinSakitBadge(status?: string, keterangan?: string) {
   const sub = determineSubStatus(status || "", keterangan || "");
-  
-  if (sub === "IZIN") {
-    return (
-      <Badge className="border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100">
-        Izin
-      </Badge>
-    );
-  }
-  if (sub === "SAKIT") {
-    return (
-      <Badge className="border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100">
-        Sakit
-      </Badge>
-    );
-  }
-  if (sub === "ALPA") {
-    return (
-      <Badge className="border-red-200 bg-red-50 text-red-700 hover:bg-red-100">
-        Alpa
-      </Badge>
-    );
-  }
-  if (sub === "LIBUR") {
-    return (
-      <Badge className="border-zinc-200 bg-zinc-50 text-zinc-700 hover:bg-zinc-100">
-        Libur/Off
-      </Badge>
-    );
-  }
 
-  return <Badge variant="outline">-</Badge>;
+  if (sub === "IZIN") return <StatusText tone="warn">Izin</StatusText>;
+  if (sub === "SAKIT") return <StatusText tone="warn">Sakit</StatusText>;
+  if (sub === "ALPA") return <StatusText tone="danger">Alpa</StatusText>;
+  if (sub === "LIBUR") return <StatusText tone="plain">Libur/Off</StatusText>;
+  return <StatusText tone="plain">-</StatusText>;
 }
 
 export function renderLeaveTypeLabel(leave: any) {
@@ -131,16 +74,10 @@ export function renderLeaveTypeLabel(leave: any) {
 
 export function renderLeaveStatusBadge(status?: string) {
   const normalized = String(status || "").toUpperCase();
-  if (normalized === "PENDING") {
-    return <Badge className="bg-zinc-100 text-zinc-700">Menunggu</Badge>;
-  }
-  if (normalized === "APPROVED") {
-    return <Badge className="bg-zinc-100 text-zinc-900">Disetujui</Badge>;
-  }
-  if (normalized === "REJECTED") {
-    return <Badge className="bg-zinc-100 text-red-800">Ditolak</Badge>;
-  }
-  return <Badge variant="outline">-</Badge>;
+  if (normalized === "PENDING") return <StatusText tone="warn">Menunggu</StatusText>;
+  if (normalized === "APPROVED") return <StatusText tone="ok">Disetujui</StatusText>;
+  if (normalized === "REJECTED") return <StatusText tone="danger">Ditolak</StatusText>;
+  return <StatusText tone="plain">-</StatusText>;
 }
 
 export function formatCurrency(amount: number) {
@@ -176,13 +113,13 @@ export function formatIzinSakitTanggal(tanggal?: string) {
   if (!tanggal) return "-";
   const date = new Date(tanggal);
   if (Number.isNaN(date.getTime())) return "-";
-  
+
   const isSunday = date.getDay() === 0;
   const formatted = date.toLocaleDateString("id-ID", {
     day: "2-digit",
     month: "long",
     year: "numeric",
   });
-  
+
   return isSunday ? `${formatted} (MINGGU)` : formatted;
 }

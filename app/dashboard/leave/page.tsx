@@ -1,24 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/form/button";
-import { Input } from "@/components/ui/form/input";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/display/card";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/display/table";
-import { Badge } from "@/components/ui/display/badge";
+import Link from "next/link";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,28 +9,17 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/overlay/dropdown-menu";
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from "@/components/ui/display/avatar";
-import {
-  Search,
-  Plus,
-  MoreHorizontal,
-  Eye,
-  Check,
-  X,
-  Users,
-} from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/form/select";
 import { leaveAPI } from "@/lib/api";
+import {
+  PageHeader,
+  BentoGrid,
+  BentoTile,
+  StatTile,
+  StatusText,
+  Tag,
+  ErrorBanner,
+  LoadingSkeleton,
+} from "@/components/ui/hrd";
 
 export default function LeavePage() {
   // State dan hooks HARUS di dalam function component
@@ -169,32 +141,26 @@ export default function LeavePage() {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case "APPROVED":
-        return <Badge className="bg-zinc-100 text-zinc-900">Disetujui</Badge>;
+        return <StatusText tone="ok">Disetujui</StatusText>;
       case "PENDING":
-        return <Badge className="bg-zinc-100 text-zinc-800">Pending</Badge>;
+        return <StatusText tone="warn">Pending</StatusText>;
       case "REJECTED":
-        return <Badge variant="destructive">Ditolak</Badge>;
+        return <StatusText tone="danger">Ditolak</StatusText>;
       default:
-        return <Badge variant="outline">{status}</Badge>;
+        return <StatusText tone="plain">{status}</StatusText>;
     }
   };
 
   const getTypeBadge = (type: string) => {
     switch (type) {
       case "CUTI_TAHUNAN":
-        return (
-          <Badge className="bg-zinc-100 text-zinc-900">Cuti Tahunan</Badge>
-        );
+        return <Tag>Cuti Tahunan</Tag>;
       case "CUTI_MELAHIRKAN":
-        return (
-          <Badge className="bg-zinc-100 text-zinc-800">
-            Cuti Melahirkan
-          </Badge>
-        );
+        return <Tag>Cuti Melahirkan</Tag>;
       case "CUTI_LAINNYA":
-        return <Badge className="bg-zinc-100 text-zinc-800">Cuti Lainnya</Badge>;
+        return <Tag>Cuti Lainnya</Tag>;
       default:
-        return <Badge variant="outline">{type}</Badge>;
+        return <Tag>{type}</Tag>;
     }
   };
 
@@ -223,312 +189,282 @@ export default function LeavePage() {
     )
   );
 
+  if (loading) {
+    return <LoadingSkeleton variant="table" />;
+  }
+
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Manajemen Cuti</h1>
-          <p className="text-muted-foreground">
-            Kelola pengajuan cuti karyawan
-          </p>
+    <div>
+      <PageHeader
+        title="Manajemen Cuti"
+        description="Kelola pengajuan cuti karyawan"
+        actions={
+          <Link href="/dashboard/leave/new" className="hrd-btn primary">
+            Ajukan cuti
+          </Link>
+        }
+      />
+
+      {error && (
+        <div className="mb-3.5">
+          <ErrorBanner message={error} onRetry={() => window.location.reload()} />
         </div>
-        <Button asChild>
-          <a href="/dashboard/leave/new">
-            <Plus className="h-4 w-4 mr-2" />
-            Ajukan Cuti
-          </a>
-        </Button>
-      </div>
+      )}
 
-      {/* Statistics Cards */}
-      <div className="grid gap-4 md:grid-cols-6">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total Pengajuan
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{leaveStats.total}</div>
-            <p className="text-xs text-muted-foreground">Bulan ini</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Disetujui</CardTitle>
-            <div className="h-2 w-2 rounded-full bg-zinc-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-zinc-700">
-              {leaveStats.approved}
-            </div>
-            <p className="text-xs text-muted-foreground">Pengajuan</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Pending</CardTitle>
-            <div className="h-2 w-2 rounded-full bg-zinc-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-zinc-600">
-              {leaveStats.pending}
-            </div>
-            <p className="text-xs text-muted-foreground">Pengajuan</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Ditolak</CardTitle>
-            <div className="h-2 w-2 rounded-full bg-zinc-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-red-600">
-              {leaveStats.rejected}
-            </div>
-            <p className="text-xs text-muted-foreground">Pengajuan</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Total Hari Cuti
-            </CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{leaveStats.totalDays}</div>
-            <p className="text-xs text-muted-foreground">Hari kerja</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">
-              Batas Cuti/Tahun
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{maxConfiguredLimit || 12}</div>
-            <p className="text-xs text-muted-foreground">
-              Maksimal kuota aktif
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+      <BentoGrid>
+        <StatTile
+          span={2}
+          label="Total pengajuan"
+          value={leaveStats.total}
+          note="Bulan ini"
+        />
+        <StatTile
+          span={2}
+          label="Disetujui"
+          value={leaveStats.approved}
+          valueTone="ok"
+          note="Pengajuan"
+        />
+        <StatTile
+          span={2}
+          label="Pending"
+          value={leaveStats.pending}
+          valueTone="warn"
+          note="Pengajuan"
+        />
+        <StatTile
+          span={2}
+          label="Ditolak"
+          value={leaveStats.rejected}
+          valueTone="danger"
+          note="Pengajuan"
+        />
+        <StatTile
+          span={2}
+          label="Total hari cuti"
+          value={leaveStats.totalDays}
+          note="Hari kerja"
+        />
+        <StatTile
+          span={2}
+          label="Batas cuti/tahun"
+          value={maxConfiguredLimit || 12}
+          note="Maksimal kuota aktif"
+        />
 
-      {/* Main Content */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Daftar Pengajuan Cuti</CardTitle>
-          <CardDescription>
-            Kelola dan approve pengajuan cuti karyawan
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex gap-4 mb-6">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-zinc-400" />
-              <Input
-                placeholder="Cari berdasarkan nama atau NIP..."
+        <BentoTile
+          span={12}
+          title="Daftar pengajuan cuti"
+          subtitle="Kelola dan setujui pengajuan cuti karyawan"
+        >
+          <div className="hrd-bar mb-3.5">
+            <div className="grow">
+              <input
+                type="text"
+                className="hrd-input"
+                placeholder="Cari berdasarkan nama atau NIP"
                 value={searchTerm}
                 onChange={(e) => handleSearch(e.target.value)}
-                className="pl-10"
               />
             </div>
-            <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="Jenis Cuti" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Semua Jenis</SelectItem>
-                <SelectItem value="tahunan">Cuti Tahunan</SelectItem>
-                <SelectItem value="melahirkan">Cuti Melahirkan</SelectItem>
-                <SelectItem value="lainnya">Cuti Lainnya</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-[150px]">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Semua Status</SelectItem>
-                <SelectItem value="disetujui">Disetujui</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="ditolak">Ditolak</SelectItem>
-              </SelectContent>
-            </Select>
+            <select
+              aria-label="Filter jenis cuti"
+              className="hrd-select w-auto min-w-[170px]"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+            >
+              <option value="all">Semua jenis</option>
+              <option value="tahunan">Cuti tahunan</option>
+              <option value="melahirkan">Cuti melahirkan</option>
+              <option value="lainnya">Cuti lainnya</option>
+            </select>
+            <select
+              aria-label="Filter status cuti"
+              className="hrd-select w-auto min-w-[155px]"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+            >
+              <option value="all">Semua status</option>
+              <option value="disetujui">Disetujui</option>
+              <option value="pending">Pending</option>
+              <option value="ditolak">Ditolak</option>
+            </select>
           </div>
 
-          {/* Table */}
-          {loading ? (
-            <div className="text-center py-8">
-              <p className="text-muted-foreground">Memuat data cuti...</p>
-            </div>
-          ) : error ? (
-            <div className="text-center py-8">
-              <p className="text-red-500">{error}</p>
-            </div>
-          ) : (
-            <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Karyawan</TableHead>
-                    <TableHead>Jenis Cuti</TableHead>
-                    <TableHead>Tanggal Mulai</TableHead>
-                    <TableHead>Tanggal Selesai</TableHead>
-                    <TableHead>Durasi</TableHead>
-                    <TableHead>Alasan</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Sisa Hari</TableHead>
-                    <TableHead className="text-right">Aksi</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredData.map((leave) => (
-                    <TableRow key={leave.id}>
-                      <TableCell>
-                        <div>
-                          <div className="font-medium">
-                            {leave.karyawan?.nama}
-                          </div>
-                          <div className="text-sm text-muted-foreground">
-                            {leave.karyawan?.nip}
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
+          <div className="hrd-tbl">
+            <table>
+              <thead>
+                <tr>
+                  <th>Karyawan</th>
+                  <th>Jenis cuti</th>
+                  <th>Tanggal mulai</th>
+                  <th>Tanggal selesai</th>
+                  <th>Durasi</th>
+                  <th>Alasan</th>
+                  <th>Status</th>
+                  <th>Sisa hari</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredData.length === 0 ? (
+                  <tr className="empty-row">
+                    <td colSpan={9}>Tidak ada data cuti yang ditemukan.</td>
+                  </tr>
+                ) : (
+                  filteredData.map((leave) => (
+                    <tr key={leave.id}>
+                      <td>
+                        <b className="strong block">{leave.karyawan?.nama || "-"}</b>
+                        <span className="dim mono text-[14px]">
+                          {leave.karyawan?.nip || "-"}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="flex flex-wrap items-center gap-1.5">
                           {getTypeBadge(leave.jenisCuti)}
-                          {leave.jenisCuti === "CUTI_LAINNYA" && leave.labelCustom ? (
-                            <span className="text-xs text-muted-foreground">({leave.labelCustom})</span>
+                          {leave.jenisCuti === "CUTI_LAINNYA" &&
+                          leave.labelCustom ? (
+                            <span className="dim">({leave.labelCustom})</span>
                           ) : null}
                         </div>
-                      </TableCell>
-                      <TableCell>
-                        {new Date(leave.tanggalMulai).toLocaleDateString(
-                          "id-ID"
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {new Date(leave.tanggalSelesai).toLocaleDateString(
-                          "id-ID"
-                        )}
-                      </TableCell>
-                      <TableCell>
+                      </td>
+                      <td>
+                        {new Date(leave.tanggalMulai).toLocaleDateString("id-ID")}
+                      </td>
+                      <td>
+                        {new Date(leave.tanggalSelesai).toLocaleDateString("id-ID")}
+                      </td>
+                      <td>
                         {Math.ceil(
                           (new Date(leave.tanggalSelesai).getTime() -
                             new Date(leave.tanggalMulai).getTime()) /
                             (1000 * 3600 * 24)
                         ) + 1}{" "}
                         hari
-                      </TableCell>
-                      <TableCell className="max-w-[200px] truncate">
-                        {leave.alasan}
-                      </TableCell>
-                      <TableCell>{getStatusBadge(leave.status)}</TableCell>
-                      <TableCell>
+                      </td>
+                      <td className="max-w-[220px] truncate">{leave.alasan}</td>
+                      <td>{getStatusBadge(leave.status)}</td>
+                      <td>
                         {employeeLeaveInfo[leave.karyawan?.id] ? (
-                          <div className="flex items-center gap-2">
-                            {(() => {
-                              const info = employeeLeaveInfo[leave.karyawan?.id];
-                              const batas = Math.max(1, Number(info?.batasMaksimal || 1));
-                              const sisa = Math.max(0, Number(info?.sisaCuti || 0));
-                              const persen = Math.max(0, Math.min(100, (sisa / batas) * 100));
-
-                              return (
-                                <>
-                                  <span className="text-sm font-medium">
-                                    {sisa}/{batas} hari
-                                  </span>
-                                  <div className="w-16 bg-zinc-200 rounded-full h-1.5">
-                                    <div
-                                      className={`h-1.5 rounded-full ${
-                                        sisa > batas / 2
-                                          ? "bg-zinc-500"
-                                          : sisa > batas / 4
-                                          ? "bg-zinc-500"
-                                          : "bg-zinc-500"
-                                      }`}
-                                      style={{ width: `${persen}%` }}
-                                    ></div>
-                                  </div>
-                                </>
-                              );
-                            })()}
-                          </div>
+                          (() => {
+                            const info = employeeLeaveInfo[leave.karyawan?.id];
+                            const batas = Math.max(
+                              1,
+                              Number(info?.batasMaksimal || 1)
+                            );
+                            const sisa = Math.max(
+                              0,
+                              Number(info?.sisaCuti || 0)
+                            );
+                            const persen = Math.max(
+                              0,
+                              Math.min(100, (sisa / batas) * 100)
+                            );
+                            return (
+                              <div className="min-w-[110px]">
+                                <span className="text-[14px] font-medium">
+                                  {sisa}/{batas} hari
+                                </span>
+                                <div className="hrd-prog">
+                                  <i style={{ width: `${persen}%` }} />
+                                </div>
+                              </div>
+                            );
+                          })()
                         ) : (
-                          <span className="text-sm text-zinc-400">-</span>
+                          <span className="dim">-</span>
                         )}
-                      </TableCell>
-                      <TableCell className="text-right">
+                      </td>
+                      <td>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                              <MoreHorizontal className="h-4 w-4" />
-                            </Button>
+                            <button type="button" className="hrd-btn sm">
+                              Aksi
+                            </button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuLabel>Aksi</DropdownMenuLabel>
-                            <DropdownMenuItem>
-                              <Eye className="mr-2 h-4 w-4" />
-                              Lihat Detail
-                            </DropdownMenuItem>
+                            {leave.karyawan?.id && (
+                              <DropdownMenuItem asChild>
+                                <Link
+                                  href={`/dashboard/employees/${leave.karyawan.id}`}
+                                >
+                                  Lihat detail karyawan
+                                </Link>
+                              </DropdownMenuItem>
+                            )}
                             {leave.status === "PENDING" && (
                               <>
                                 <DropdownMenuItem
-                                  className="text-zinc-700"
                                   onClick={() => handleApprove(leave.id)}
                                 >
-                                  <Check className="mr-2 h-4 w-4" />
                                   Setujui
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
-                                  className="text-red-600"
-                                  onClick={() => { setRejectId(leave.id); setRejectReason(""); }}
+                                  className="text-[var(--danger)]"
+                                  onClick={() => {
+                                    setRejectId(leave.id);
+                                    setRejectReason("");
+                                  }}
                                 >
-                                  <X className="mr-2 h-4 w-4" />
                                   Tolak
                                 </DropdownMenuItem>
                               </>
                             )}
                           </DropdownMenuContent>
                         </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-
-          {filteredData.length === 0 && !loading && (
-            <div className="text-center py-8">
-              <p className="text-muted-foreground">Tidak ada data cuti yang ditemukan</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Rejection Modal */}
-      {rejectId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full mx-4 p-6 space-y-4">
-            <h3 className="text-lg font-semibold">Tolak Pengajuan Cuti</h3>
-            <p className="text-sm text-zinc-500">Masukkan alasan penolakan untuk karyawan ini.</p>
-            <textarea
-              className="w-full border rounded-lg p-3 text-sm min-h-[80px] focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="Alasan penolakan..."
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              autoFocus
-            />
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => { setRejectId(null); setRejectReason(""); }}>Batal</Button>
-              <Button variant="destructive" size="sm" onClick={handleReject} disabled={!rejectReason.trim()}>Tolak Cuti</Button>
-            </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
+        </BentoTile>
+      </BentoGrid>
+
+      {rejectId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <section className="hrd-tile w-[min(460px,100%)]">
+            <div className="hrd-tile-top">
+              <h2>Tolak pengajuan cuti</h2>
+            </div>
+            <p className="dim m-0 mb-3 text-[14px]">
+              Masukkan alasan penolakan untuk karyawan ini.
+            </p>
+            <div className="hrd-field">
+              <label htmlFor="reject-reason">Alasan penolakan</label>
+              <textarea
+                id="reject-reason"
+                className="hrd-textarea"
+                placeholder="Alasan penolakan..."
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                autoFocus
+              />
+            </div>
+            <div className="hrd-form-foot">
+              <button
+                type="button"
+                className="hrd-btn"
+                onClick={() => {
+                  setRejectId(null);
+                  setRejectReason("");
+                }}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="hrd-btn danger"
+                onClick={handleReject}
+                disabled={!rejectReason.trim()}
+              >
+                Tolak cuti
+              </button>
+            </div>
+          </section>
         </div>
       )}
     </div>

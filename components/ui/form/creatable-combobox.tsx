@@ -135,7 +135,7 @@ export function CreatableCombobox({
             }}
             className="absolute right-0 top-0 h-full w-8 flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-50"
           >
-            <ChevronDown className="h-4 w-4 opacity-60 hover:opacity-100 transition-opacity" />
+            <ChevronDown className="h-4 w-4 opacity-60 hover:opacity-100" />
           </button>
         </div>
       </PopoverPrimitive.Anchor>
@@ -152,7 +152,7 @@ export function CreatableCombobox({
               e.preventDefault();
             }
           }}
-          className="z-[9999] w-[var(--radix-popover-trigger-width)] min-w-[240px] overflow-hidden rounded-md border border-input bg-popover p-1 text-popover-foreground shadow-2xl pointer-events-auto"
+          className="z-[9999] w-[var(--radix-popover-trigger-width)] min-w-[240px] overflow-hidden border border-[var(--line)] bg-[var(--surface)] p-1 text-[var(--ink)] pointer-events-auto"
         >
           <div className="space-y-0.5">
             {paginatedItems.map((o, idx) => (
@@ -170,13 +170,13 @@ export function CreatableCombobox({
                   selectOption(o);
                 }}
                 className={cn(
-                  "flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm hover:bg-accent hover:text-accent-foreground transition-colors cursor-pointer select-none",
-                  o.label === value && "bg-accent font-medium text-accent-foreground"
+                  "flex w-full items-center justify-between px-2.5 py-2 text-left text-[14px] hover:bg-[var(--sunken)] cursor-pointer select-none",
+                  o.label === value && "bg-[var(--sunken)] font-medium text-[var(--ink)]"
                 )}
               >
                 <span className="truncate">{o.label}</span>
                 {typeof o.nominalDefault === "number" && o.nominalDefault > 0 && (
-                  <span className="text-xs font-normal text-muted-foreground ml-2 shrink-0">
+                  <span className="text-[14px] font-normal text-[var(--ink2)] ml-2 shrink-0 tabular-nums">
                     Rp {Number(o.nominalDefault).toLocaleString("id-ID")}
                   </span>
                 )}
@@ -184,7 +184,7 @@ export function CreatableCombobox({
             ))}
 
             {filtered.length === 0 && (
-              <p className="px-2.5 py-2 text-xs text-muted-foreground">
+              <p className="px-2.5 py-2 text-[14px] text-[var(--ink2)]">
                 Tidak ada opsi yang cocok.
               </p>
             )}
@@ -202,15 +202,14 @@ export function CreatableCombobox({
                   e.stopPropagation();
                   selectCustomValue(trimmed);
                 }}
-                className="flex w-full items-center gap-1 rounded-sm px-2.5 py-2 text-left text-xs font-medium text-primary hover:bg-accent border-t border-border/50 mt-1 cursor-pointer select-none"
+                className="flex w-full items-center gap-1 px-2.5 py-2 text-left text-[14px] font-medium text-[var(--accent)] hover:bg-[var(--sunken)] border-t border-[var(--line)] mt-1 cursor-pointer select-none"
               >
                 + Buat baru: &quot;{trimmed}&quot;
               </button>
             )}
 
-            {/* Pagination Controls (Maks 5 item per halaman) */}
             {totalPages > 1 && (
-              <div className="flex items-center justify-between border-t border-border/70 px-2 pt-1.5 pb-0.5 text-xs text-muted-foreground mt-1 select-none">
+              <div className="flex items-center justify-between border-t border-[var(--line)] px-2 pt-1.5 pb-0.5 text-[14px] text-[var(--ink2)] mt-1 select-none">
                 <button
                   type="button"
                   disabled={currentPage <= 1}
@@ -224,13 +223,13 @@ export function CreatableCombobox({
                     e.stopPropagation();
                     setPage((p) => Math.max(1, p - 1));
                   }}
-                  className="flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11px] font-medium hover:bg-accent hover:text-accent-foreground disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                  className="flex items-center gap-0.5 px-1.5 py-0.5 text-[14px] font-medium hover:bg-[var(--sunken)] hover:text-[var(--ink)] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
                 >
-                  <ChevronLeft className="h-3 w-3" />
+                  <ChevronLeft className="h-3.5 w-3.5" />
                   Prev
                 </button>
 
-                <span className="text-[11px] font-medium select-none">
+                <span className="text-[14px] font-medium select-none tabular-nums">
                   {currentPage} / {totalPages}
                 </span>
 
@@ -247,10 +246,10 @@ export function CreatableCombobox({
                     e.stopPropagation();
                     setPage((p) => Math.min(totalPages, p + 1));
                   }}
-                  className="flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11px] font-medium hover:bg-accent hover:text-accent-foreground disabled:opacity-30 disabled:pointer-events-none transition-colors cursor-pointer"
+                  className="flex items-center gap-0.5 px-1.5 py-0.5 text-[14px] font-medium hover:bg-[var(--sunken)] hover:text-[var(--ink)] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
                 >
                   Next
-                  <ChevronRight className="h-3 w-3" />
+                  <ChevronRight className="h-3.5 w-3.5" />
                 </button>
               </div>
             )}
