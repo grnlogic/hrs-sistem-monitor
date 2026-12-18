@@ -5,6 +5,28 @@ export const leaveAPI = {
     return apiRequest("/cuti")
   },
 
+  getActive: async (params?: { tanggal?: string; startDate?: string; endDate?: string }) => {
+    const query = new URLSearchParams()
+    if (params?.tanggal) query.append("tanggal", params.tanggal)
+    if (params?.startDate) query.append("startDate", params.startDate)
+    if (params?.endDate) query.append("endDate", params.endDate)
+    const qs = query.toString()
+    return apiRequest(`/cuti/aktif${qs ? `?${qs}` : ""}`) as Promise<{
+      startDate: string
+      endDate: string
+      items: Array<{
+        id: string
+        karyawanId: string
+        jenisCuti: string
+        labelCustom: string | null
+        jenisCutiLabel: string
+        tanggalMulai: string
+        tanggalSelesai: string
+        jumlahHari: number
+      }>
+    }>
+  },
+
   create: async (data: any) => {
     return apiRequest("/cuti", {
       method: "POST",

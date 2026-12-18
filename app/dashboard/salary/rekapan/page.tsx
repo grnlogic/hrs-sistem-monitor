@@ -83,9 +83,13 @@ type GajiItemDetail = {
   bonusItems?: Array<{ id?: string; label?: string; judul?: string; nominal: number }>;
   potonganItems?: Array<{ id?: string; label?: string; judul?: string; nominal: number; isDefault?: boolean }>;
   piutangCicilan?: Array<{ id: string; piutangId: string; jumlahDipotong: number; sisaSaldoSetelah: number }>;
+  bonusPotonganRowCount?: number;
+  duplicateBonusPotonganRowCount?: number;
 };
 
 type RekapDetailData = RekapHeader & {
+  duplicateBonusPotonganTotalRows?: number;
+  duplicateBonusPotonganEmployeesCount?: number;
   gaji: GajiItemDetail[];
 };
 
@@ -953,6 +957,11 @@ export default function RekapanPage() {
             title="Rincian Gaji Karyawan"
             topRight={
               <div className="flex flex-wrap items-center gap-2">
+                {Number(rekapDetail.duplicateBonusPotonganTotalRows || 0) > 0 && (
+                  <Tag className="border-[var(--warn)] text-[var(--warn)]">
+                    Bonus/potongan ganda terdeteksi pada {rekapDetail.duplicateBonusPotonganTotalRows} baris
+                  </Tag>
+                )}
                 {selectedGajiIds.length > 0 && (
                   <Tag className="border-[var(--warn)] text-[var(--warn)]">
                     {selectedGajiIds.length} dipilih

@@ -1,4 +1,4 @@
-import { apiRequest, API_BASE_URL, API_TIMEOUT, getAuthToken, type CompanyFilter } from "./core"
+import { apiRequest, API_BASE_URL, API_ORIGIN, API_TIMEOUT, getAuthToken, type CompanyFilter } from "./core"
 
 // Helper for requests that need to handle plain text responses
 const fetchWithTextFallback = async (url: string, options: RequestInit) => {
@@ -44,6 +44,30 @@ export const employeeAPI = {
   },
 
   getById: (id: string) => apiRequest(`/karyawan/${id}/detail`),
+
+  getSalarySummary: (
+    id: string,
+    params?: { startDate?: string; endDate?: string; lokasi?: string }
+  ) => {
+    const query = new URLSearchParams();
+    if (params?.startDate) query.append("startDate", params.startDate);
+    if (params?.endDate) query.append("endDate", params.endDate);
+    if (params?.lokasi && params.lokasi !== "ALL") query.append("lokasi", params.lokasi);
+    const qs = query.toString();
+    return apiRequest(`/karyawan/${id}/salary-summary${qs ? `?${qs}` : ""}`);
+  },
+
+  getAttendanceSummary: (
+    id: string,
+    params?: { startDate?: string; endDate?: string; lokasi?: string }
+  ) => {
+    const query = new URLSearchParams();
+    if (params?.startDate) query.append("startDate", params.startDate);
+    if (params?.endDate) query.append("endDate", params.endDate);
+    if (params?.lokasi && params.lokasi !== "ALL") query.append("lokasi", params.lokasi);
+    const qs = query.toString();
+    return apiRequest(`/karyawan/${id}/attendance-summary${qs ? `?${qs}` : ""}`);
+  },
 
   create: async (data: any) => {
     const karyawanData = {
@@ -188,4 +212,67 @@ export const employeeAPI = {
   getFiles: (id: string) => apiRequest(`/karyawan/${id}/files`),
   getFileServeUrl: (id: string, filePath: string) =>
     `${API_BASE_URL}/karyawan/${id}/files/serve?path=${encodeURIComponent(filePath)}`,
+
+  getDokumenList: (id: string) => apiRequest(`/karyawan/${id}/dokumen`),
+
+  uploadDokumen: async (
+    id: string,
+    payload: {
+      file: File;
+      kategori: string;
+      judul?: string;
+      catatan?: string;
+    }
+  ) => {
+    const token = getAuthToken();
+    const formData = new FormData();
+    formData.append("file", payload.file);
+    formData.append("kategori", payload.kategori);
+    if (payload.judul) formData.append("judul", payload.judul);
+    if (payload.catatan) formData.append("catatan", payload.catatan);
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 60000);
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/karyawan/${id}/dokumen`, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: formData,
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      if (!response.ok) {
+        const err = await response.json().catch(() => null);
+        throw new Error(err?.error || err?.message || `HTTP ${response.status}`);
+      }
+      return response.json();
+    } catch (error) {
+      clearTimeout(timeoutId);
+      if (error instanceof Error && error.name === "AbortError") {
+        throw new Error("Request timeout");
+      }
+      throw error;
+    }
+  },
+
+  deleteDokumen: (id: string, dokumenId: string) =>
+    apiRequest(`/karyawan/${id}/dokumen/${dokumenId}`, {
+      method: "DELETE",
+    }),
+
+  fetchProtectedFileBlob: async (pathOrUrl: string): Promise<Blob> => {
+    const token = getAuthToken();
+    const targetUrl = pathOrUrl.startsWith("http")
+      ? pathOrUrl
+      : `${API_ORIGIN}${pathOrUrl.startsWith("/") ? "" : "/"}${pathOrUrl}`;
+    const response = await fetch(targetUrl, {
+      cache: "no-store",
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    return response.blob();
+  },
 }

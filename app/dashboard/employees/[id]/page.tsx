@@ -3,7 +3,9 @@
 import { useEffect, useMemo, useState, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useSession } from "next-auth/react";
 import { attendanceAPI, employeeAPI, leaveAPI } from "@/lib/api";
+import { normalizeRole } from "@/lib/auth/roles";
 import {
   PageHeader,
   BentoGrid,
@@ -19,7 +21,7 @@ import {
 
 // Extracted components
 import { PersonalInfoTab } from "./_components/personal-info-tab";
-import { SalaryTab } from "./_components/salary-tab";
+import { SalaryTab, type SalarySummaryData } from "./_components/salary-tab";
 import { AttendanceTab } from "./_components/attendance-tab";
 import { IzinSakitTab } from "./_components/izin-sakit-tab";
 import { LeaveTab } from "./_components/leave-tab";
@@ -29,7 +31,7 @@ import { LoansTab } from "./_components/loans-tab";
 import { EmployeeProfileCard } from "./_components/employee-profile-card";
 import { CropModal } from "./_components/crop-modal";
 import { FilePreviewModal } from "./_components/file-preview-modal";
-import { getSalaryRowKey, determineSubStatus, getSalaryEffectiveLocation } from "./_components/utils";
+import { determineSubStatus, getSalaryEffectiveLocation } from "./_components/utils";
 
 // Aspect ratio untuk foto profil (1:1 square)
 const ASPECT_RATIO = 1;
@@ -58,6 +60,7 @@ function centerAspectCrop(
 
 export default function EmployeeDetailPage() {
   const params = useParams();
+  const { data: session } = useSession();
   const [activeTab, setActiveTab] = useState("personal");
   const [employee, setEmployee] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -67,7 +70,9 @@ export default function EmployeeDetailPage() {
   const [salaryRangeStart, setSalaryRangeStart] = useState("");
   const [salaryRangeEnd, setSalaryRangeEnd] = useState("");
   const [salaryLocationFilter, setSalaryLocationFilter] = useState<string>("ALL");
-  const [selectedExportedSalaryKey, setSelectedExportedSalaryKey] = useState<string | null>(null);
+  const [salarySummary, setSalarySummary] = useState<SalarySummaryData | null>(null);
+  const [salarySummaryLoading, setSalarySummaryLoading] = useState(false);
+  const [salarySummaryError, setSalarySummaryError] = useState("");
   const [attendanceHistory, setAttendanceHistory] = useState<any[]>([]);
   const [izinSakitHistory, setIzinSakitHistory] = useState<any[]>([]);
   const [izinSakitFilter, setIzinSakitFilter] = useState<"all" | "IZIN" | "SAKIT" | "ALPA" | "LIBUR">("all");
@@ -394,6 +399,93 @@ export default function EmployeeDetailPage() {
     fetchEmployee();
   }, [fetchEmployee]);
 
+  const employeeIdStr = useMemo(
+    () =>
+      typeof params.id === "string"
+        ? params.id
+        : Array.isArray(params.id)
+        ? params.id[0]
+        : "",
+    [params.id]
+  );
+
+  const isHRD = useMemo(() => {
+    if (session?.user?.role) {
+      return normalizeRole(session.user.role) === "HRD";
+    }
+    if (typeof window !== "undefined") {
+      try {
+        const raw = localStorage.getItem("user");
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return normalizeRole(parsed?.role || parsed?.roles) === "HRD";
+        }
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }, [session?.user?.role]);
+
+  const fetchSalarySummary = useCallback(async () => {
+    if (!employeeIdStr) return;
+    try {
+      setSalarySummaryLoading(true);
+      setSalarySummaryError("");
+      const summary = await employeeAPI.getSalarySummary(employeeIdStr, {
+        startDate: salaryRangeStart || undefined,
+        endDate: salaryRangeEnd || undefined,
+        lokasi: salaryLocationFilter,
+      });
+      setSalarySummary(summary);
+    } catch (err) {
+      setSalarySummaryError(
+        err instanceof Error ? err.message : "Gagal memuat ringkasan gaji"
+      );
+    } finally {
+      setSalarySummaryLoading(false);
+    }
+  }, [employeeIdStr, salaryRangeStart, salaryRangeEnd, salaryLocationFilter]);
+
+  useEffect(() => {
+    void fetchSalarySummary();
+  }, [fetchSalarySummary]);
+
+  const refreshFiles = useCallback(async () => {
+    if (!employeeIdStr) return;
+    try {
+      setFilesLoading(true);
+      const filesData = await employeeAPI.getFiles(employeeIdStr);
+      setUploadedFiles(filesData.files || []);
+    } catch (err) {
+      console.error("Gagal mengambil daftar file:", err);
+      setUploadedFiles([]);
+    } finally {
+      setFilesLoading(false);
+    }
+  }, [employeeIdStr]);
+
+  const handlePreviewSlip = useCallback(
+    async (fileInfo: {
+      nama: string;
+      kategori: string;
+      tipe: string;
+      path: string;
+      url: string;
+    }) => {
+      setPreviewFile(fileInfo);
+      setPreviewUrl(null);
+      try {
+        const blob = await employeeAPI.fetchProtectedFileBlob(fileInfo.url);
+        const url = URL.createObjectURL(blob);
+        setPreviewUrl(url);
+      } catch {
+        setPreviewUrl(null);
+      }
+    },
+    []
+  );
+
   const totalPiutangAktif = useMemo(() => {
     return loans
       .filter((l) => l.aktif)
@@ -424,252 +516,6 @@ export default function EmployeeDetailPage() {
     });
   }, [salaryHistory, salaryRangeStart, salaryRangeEnd, salaryLocationFilter]);
 
-  const exportedSalaryGroups = useMemo(() => {
-    const ONE_DAY_MS = 24 * 60 * 60 * 1000;
-
-    const paidRows = filteredSalaryHistory
-      .map((salary, index) => {
-        const start = new Date(salary?.periodeAwal || "");
-        const end = new Date(salary?.periodeAkhir || "");
-        if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-          return null;
-        }
-
-        const lokasi = getSalaryEffectiveLocation(salary);
-
-        return {
-          salary,
-          rowKey: getSalaryRowKey(salary, index),
-          start,
-          end,
-          lokasi,
-        };
-      })
-      .filter((item): item is { salary: any; rowKey: string; start: Date; end: Date; lokasi: string } => Boolean(item))
-      .filter((item) => String(item.salary?.statusPembayaran || "").trim().toLowerCase() === "dibayar")
-      .sort((a, b) => a.start.getTime() - b.start.getTime());
-
-    const grouped: Array<{
-      periodeAwal: Date;
-      periodeAkhir: Date;
-      lokasi: string;
-      rows: Array<{ salary: any; rowKey: string }>;
-    }> = [];
-
-    for (const item of paidRows) {
-      const lastGroup = grouped[grouped.length - 1];
-      if (!lastGroup) {
-        grouped.push({
-          periodeAwal: item.start,
-          periodeAkhir: item.end,
-          lokasi: item.lokasi,
-          rows: [{ salary: item.salary, rowKey: item.rowKey }],
-        });
-        continue;
-      }
-
-      const isSameBatch = item.start.getTime() <= lastGroup.periodeAkhir.getTime() + ONE_DAY_MS;
-      const isSameLokasi = lastGroup.lokasi === item.lokasi;
-
-      if (isSameBatch && isSameLokasi) {
-        lastGroup.rows.push({ salary: item.salary, rowKey: item.rowKey });
-        if (item.end > lastGroup.periodeAkhir) {
-          lastGroup.periodeAkhir = item.end;
-        }
-      } else {
-        grouped.push({
-          periodeAwal: item.start,
-          periodeAkhir: item.end,
-          lokasi: item.lokasi,
-          rows: [{ salary: item.salary, rowKey: item.rowKey }],
-        });
-      }
-    }
-
-    return grouped
-      .map((group, index) => ({
-        key: `export-${group.lokasi}-${group.periodeAwal.toISOString()}-${group.periodeAkhir.toISOString()}-${index}`,
-        periodeAwal: group.periodeAwal.toISOString(),
-        periodeAkhir: group.periodeAkhir.toISOString(),
-        lokasi: group.lokasi,
-        rows: group.rows,
-      }))
-      .reverse();
-  }, [filteredSalaryHistory]);
-
-  useEffect(() => {
-    if (exportedSalaryGroups.length === 0) {
-      setSelectedExportedSalaryKey(null);
-      return;
-    }
-
-    const hasSelected = exportedSalaryGroups.some((item) => item.key === selectedExportedSalaryKey);
-
-    if (!hasSelected) {
-      setSelectedExportedSalaryKey(exportedSalaryGroups[0].key);
-    }
-  }, [exportedSalaryGroups, selectedExportedSalaryKey]);
-
-  const selectedSalary = useMemo(() => {
-    if (!selectedExportedSalaryKey) return null;
-    const found = exportedSalaryGroups.find((item) => item.key === selectedExportedSalaryKey);
-    if (!found || found.rows.length === 0) return null;
-
-    const latestRow = found.rows[found.rows.length - 1].salary;
-    const totalGajiPokok = found.rows.reduce((sum, item) => sum + (Number(item.salary?.gajiPokok) || 0), 0);
-    const totalBonus = found.rows.reduce((sum, item) => sum + (Number(item.salary?.bonus) || 0), 0);
-    const totalPotongan = found.rows.reduce((sum, item) => sum + (Number(item.salary?.potongan) || 0), 0);
-    const totalBersih = found.rows.reduce((sum, item) => sum + (Number(item.salary?.totalGajiBersih) || 0), 0);
-
-    return {
-      ...latestRow,
-      periodeAwal: found.periodeAwal,
-      periodeAkhir: found.periodeAkhir,
-      lokasi: found.lokasi,
-      gajiPokok: totalGajiPokok,
-      bonus: totalBonus,
-      potongan: totalPotongan,
-      totalGajiBersih: totalBersih,
-      statusPembayaran: "Dibayar",
-      _groupRows: found.rows.map((row) => row.salary),
-    };
-  }, [exportedSalaryGroups, selectedExportedSalaryKey]);
-
-  const normalizeRincianItems = (
-    raw: unknown,
-    fallbackLabel: string
-  ): Array<{ judul: string; nominal: number }> => {
-    if (!raw) return [];
-
-    const toNominal = (value: unknown): number => {
-      const numberValue = Number(value);
-      return Number.isFinite(numberValue) ? numberValue : 0;
-    };
-
-    if (Array.isArray(raw)) {
-      return raw
-        .map((item: any, index) => {
-          const nominal =
-            toNominal(item?.nominal) ||
-            toNominal(item?.jumlah) ||
-            toNominal(item?.nilai) ||
-            toNominal(item?.amount);
-          const judul =
-            item?.judul ||
-            item?.itemName ||
-            item?.nama ||
-            item?.label ||
-            `${fallbackLabel} ${index + 1}`;
-
-          return {
-            judul: String(judul),
-            nominal,
-          };
-        })
-        .filter((item) => item.nominal !== 0 || item.judul);
-    }
-
-    if (typeof raw === "object") {
-      return Object.entries(raw as Record<string, unknown>)
-        .map(([key, value]) => {
-          if (value && typeof value === "object" && !Array.isArray(value)) {
-            const nested = value as Record<string, unknown>;
-            const nominal =
-              toNominal(nested.nominal) ||
-              toNominal(nested.jumlah) ||
-              toNominal(nested.nilai) ||
-              toNominal(nested.amount);
-            const judul =
-              String(nested.judul || nested.itemName || nested.nama || nested.label || key);
-            return { judul, nominal };
-          }
-          return {
-            judul: String(key),
-            nominal: toNominal(value),
-          };
-        })
-        .filter((item) => item.nominal !== 0 || item.judul);
-    }
-
-    return [];
-  };
-
-  const selectedSalaryRincian = useMemo(() => {
-    if (!selectedSalary) {
-      return {
-        bonusItems: [] as Array<{ judul: string; nominal: number }>,
-        potonganItems: [] as Array<{ judul: string; nominal: number }>,
-      };
-    }
-
-    const sourceRows = Array.isArray((selectedSalary as any)._groupRows)
-      ? (selectedSalary as any)._groupRows
-      : [selectedSalary];
-
-    const bonusMap = new Map<string, number>();
-    const potonganMap = new Map<string, number>();
-
-    const upsertItems = (target: Map<string, number>, items: Array<{ judul: string; nominal: number }>) => {
-      for (const item of items) {
-        const judul = String(item.judul || "").trim();
-        if (!judul) continue;
-        target.set(judul, (target.get(judul) || 0) + (Number(item.nominal) || 0));
-      }
-    };
-
-    for (const row of sourceRows) {
-      const bonusCandidates = [
-        row.bonusItems,
-        row.bonusDetail,
-        row.bonusDetails,
-        row.rincianBonus,
-        row.detailBonus,
-        row.bonusList,
-      ];
-
-      const potonganCandidates = [
-        row.potonganItems,
-        row.potonganDetail,
-        row.potonganDetails,
-        row.rincianPotongan,
-        row.detailPotongan,
-        row.potonganList,
-      ];
-
-      for (const candidate of bonusCandidates) {
-        const normalized = normalizeRincianItems(candidate, "Bonus");
-        if (normalized.length > 0) {
-          upsertItems(bonusMap, normalized);
-          break;
-        }
-      }
-
-      for (const candidate of potonganCandidates) {
-        const normalized = normalizeRincianItems(candidate, "Potongan");
-        if (normalized.length > 0) {
-          upsertItems(potonganMap, normalized);
-          break;
-        }
-      }
-    }
-
-    let bonusItems = Array.from(bonusMap.entries()).map(([judul, nominal]) => ({ judul, nominal }));
-    let potonganItems = Array.from(potonganMap.entries()).map(([judul, nominal]) => ({ judul, nominal }));
-
-    const bonusTotal = Number(selectedSalary.bonus) || 0;
-    const potonganTotal = Number(selectedSalary.potongan) || 0;
-
-    if (bonusItems.length === 0 && bonusTotal > 0) {
-      bonusItems = [{ judul: "Total Bonus", nominal: bonusTotal }];
-    }
-
-    if (potonganItems.length === 0 && potonganTotal > 0) {
-      potonganItems = [{ judul: "Total Potongan", nominal: potonganTotal }];
-    }
-
-    return { bonusItems, potonganItems };
-  }, [selectedSalary]);
-
   const filteredIzinSakitHistory = useMemo(() => {
     if (izinSakitFilter === "all") return izinSakitHistory;
     return izinSakitHistory.filter((item) => {
@@ -691,7 +537,7 @@ export default function EmployeeDetailPage() {
     );
   }
 
-  const showAttendanceTab = attendanceHistory.length > 0;
+  const showAttendanceTab = true;
 
   return (
     <div>
@@ -737,6 +583,7 @@ export default function EmployeeDetailPage() {
           employee={employee}
           avatarSrc={avatarSrc}
           leaveInfo={leaveInfo}
+          leaveHistory={leaveHistory}
           uploadError={uploadError}
           uploading={uploading}
           handleUploadFoto={handleUploadFoto}
@@ -828,23 +675,29 @@ export default function EmployeeDetailPage() {
 
       {activeTab === "salary" && (
         <SalaryTab
+          employeeId={employeeIdStr}
+          isStaffEmployee={
+            String(employee?.tipePenggajian || "").includes("Bulanan") ||
+            String(employee?.department || "").toLowerCase().includes("staff")
+          }
           filteredSalaryHistory={filteredSalaryHistory}
           salaryRangeStart={salaryRangeStart}
           salaryRangeEnd={salaryRangeEnd}
           setSalaryRangeStart={setSalaryRangeStart}
           setSalaryRangeEnd={setSalaryRangeEnd}
-          exportedSalaryGroups={exportedSalaryGroups}
-          selectedExportedSalaryKey={selectedExportedSalaryKey}
-          setSelectedExportedSalaryKey={setSelectedExportedSalaryKey}
-          selectedSalary={selectedSalary}
-          selectedSalaryRincian={selectedSalaryRincian}
           salaryLocationFilter={salaryLocationFilter}
           setSalaryLocationFilter={setSalaryLocationFilter}
+          salarySummary={salarySummary}
+          salarySummaryLoading={salarySummaryLoading}
+          salarySummaryError={salarySummaryError}
+          onRetrySalarySummary={fetchSalarySummary}
+          onPreviewSlip={handlePreviewSlip}
         />
       )}
 
       {showAttendanceTab && activeTab === "attendance" && (
         <AttendanceTab
+          employeeId={employeeIdStr}
           attendanceHistory={attendanceHistory}
           lokasiDefault={employee?.lokasiDefault || employee?._rawKaryawan?.lokasiDefault}
         />
@@ -869,11 +722,14 @@ export default function EmployeeDetailPage() {
 
       {activeTab === "files" && (
         <FilesTab
+          employeeId={employeeIdStr}
+          isHRD={isHRD}
           filesLoading={filesLoading}
           uploadedFiles={uploadedFiles}
           employee={employee}
           setPreviewFile={setPreviewFile}
           setPreviewUrl={setPreviewUrl}
+          onRefreshFiles={refreshFiles}
         />
       )}
 

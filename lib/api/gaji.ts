@@ -66,6 +66,10 @@ export const salaryAPI = {
     return apiRequest(`/gaji/rekap?karyawanId=${karyawanId}`)
   },
 
+  getRincianById: async (gajiId: string) => {
+    return apiRequest(`/gaji/${gajiId}/rincian`)
+  },
+
   addBonus: async (data: { gajiId: string, bonus: number, itemName?: string, saveAsMaster?: boolean }) => {
     const params = new URLSearchParams()
     params.append("gajiId", data.gajiId)
@@ -220,8 +224,24 @@ export const salaryAPI = {
     return apiRequest(`/gaji/divisi-bonus?divisi=${encodeURIComponent(divisi)}`)
   },
 
-  getBonusPotonganDetail: async (gajiId: string) => {
-    return apiRequest(`/gaji/${gajiId}/bonus-potongan`)
+  getBonusPotonganDetail: async (
+    gajiId: string,
+    scope?: {
+      scopeGajiIds?: string[]
+      periodeAwal?: string
+      periodeAkhir?: string
+      lokasi?: string
+    }
+  ) => {
+    const params = new URLSearchParams()
+    if (scope?.scopeGajiIds && scope.scopeGajiIds.length > 0) {
+      params.append("scopeGajiIds", scope.scopeGajiIds.join(","))
+    }
+    if (scope?.periodeAwal) params.append("periodeAwal", scope.periodeAwal)
+    if (scope?.periodeAkhir) params.append("periodeAkhir", scope.periodeAkhir)
+    if (scope?.lokasi) params.append("lokasi", scope.lokasi)
+    const qs = params.toString()
+    return apiRequest(`/gaji/${gajiId}/bonus-potongan${qs ? `?${qs}` : ""}`)
   },
 
   koreksiHariEfektifNonStaff: async (data: {
@@ -256,6 +276,10 @@ export const salaryAPI = {
     pakaiUangPribadi?: boolean
     bayarMingguIni?: boolean
     nominalCicilan?: number | null
+    scopeGajiIds?: string[]
+    periodeAwal?: string
+    periodeAkhir?: string
+    lokasi?: string
   }) => {
     return apiRequest(`/gaji/${data.gajiId}/bonus-potongan`, {
       method: "PUT",

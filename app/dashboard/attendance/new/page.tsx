@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/form/select";
-import { attendanceAPI, employeeAPI } from "@/lib/api";
+import { attendanceAPI, employeeAPI, leaveAPI } from "@/lib/api";
 import { NAMA_PT } from "@/lib/constants/perusahaan";
 import {
   PageHeader,
@@ -20,6 +20,7 @@ import {
   BentoTile,
   StatTile,
   StickyActionBar,
+  Tag,
   ErrorBanner,
   LoadingSkeleton,
 } from "@/components/ui/hrd";
@@ -106,6 +107,16 @@ export default function NewAttendancePage() {
   const [error, setError] = useState("");
   const [saveToast, setSaveToast] = useState<SaveToast>(null);
   const [masterDivisiList, setMasterDivisiList] = useState<MasterDivisiItem[]>([]);
+  const [activeLeaveByKaryawanId, setActiveLeaveByKaryawanId] = useState<
+    Record<
+      number,
+      {
+        jenisCutiLabel: string;
+        tanggalMulai: string;
+        tanggalSelesai: string;
+      }
+    >
+  >({});
   const [submitStats, setSubmitStats] = useState<{
     successCount: number;
     failCount: number;
@@ -121,9 +132,95 @@ export default function NewAttendancePage() {
     divisiAPI.getAll().then((list) => setMasterDivisiList(list)).catch(() => {});
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    async function loadActiveLeaves() {
+      if (!selectedDate) {
+        setActiveLeaveByKaryawanId({});
+        return;
+      }
+      try {
+        const res = await leaveAPI.getActive({ tanggal: selectedDate });
+        if (cancelled) return;
+        const map: Record<
+          number,
+          { jenisCutiLabel: string; tanggalMulai: string; tanggalSelesai: string }
+        > = {};
+        for (const item of res?.items || []) {
+          const kid = Number(item.karyawanId);
+          if (!Number.isFinite(kid)) continue;
+          map[kid] = {
+            jenisCutiLabel: item.jenisCutiLabel || "Cuti",
+            tanggalMulai: item.tanggalMulai,
+            tanggalSelesai: item.tanggalSelesai,
+          };
+        }
+        setActiveLeaveByKaryawanId(map);
+      } catch {
+        if (!cancelled) {
+          setActiveLeaveByKaryawanId({});
+        }
+      }
+    }
+    void loadActiveLeaves();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedDate]);
+
+  useEffect(() => {
+    if (employees.length === 0) return;
+    setAbsensiMap((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const emp of employees) {
+        const leave = activeLeaveByKaryawanId[emp.id];
+        if (!leave) continue;
+        const autoKet = `Cuti: ${leave.jenisCutiLabel}`;
+        const cur = next[emp.id] || {
+          status: "IZIN" as AbsensiStatus,
+          lembur: false,
+          keterangan: autoKet,
+          lokasi: emp.lokasiDefault,
+          divisiKerja: "",
+          divisiKerjaKedua: "",
+        };
+        const lockedLokasi = cur.lokasi || emp.lokasiDefault;
+        if (
+          cur.status !== "IZIN" ||
+          cur.lembur !== false ||
+          cur.keterangan !== autoKet ||
+          cur.lokasi !== lockedLokasi
+        ) {
+          next[emp.id] = {
+            ...cur,
+            status: "IZIN",
+            lembur: false,
+            keterangan: autoKet,
+            lokasi: lockedLokasi,
+          };
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [employees, activeLeaveByKaryawanId]);
+
   const buildInitialAbsensiMap = (employeeList: EmployeeOption[]) => {
     const initialMap: Record<number, AbsensiDraft> = {};
     employeeList.forEach((emp) => {
+      const leave = activeLeaveByKaryawanId[emp.id];
+      if (leave) {
+        initialMap[emp.id] = {
+          status: "IZIN",
+          lembur: false,
+          keterangan: `Cuti: ${leave.jenisCutiLabel}`,
+          lokasi: emp.lokasiDefault,
+          divisiKerja: "",
+          divisiKerjaKedua: "",
+        };
+        return;
+      }
       const isBlending = isBlendingDept(emp.departemen);
       initialMap[emp.id] = {
         status: "HADIR",
@@ -240,19 +337,28 @@ export default function NewAttendancePage() {
   };
 
   const updateAbsensi = (employeeId: number, patch: Partial<AbsensiDraft>) => {
+    const lockedLeave = activeLeaveByKaryawanId[employeeId];
     setAbsensiMap((prev) => {
       const emp = employees.find((e) => e.id === employeeId);
       const isBlending = emp ? (isBlendingDept(emp.departemen) || isBlendingDept(patch.divisiKerja)) : false;
       const current = prev[employeeId] || {
-        status: "HADIR" as AbsensiStatus,
+        status: (lockedLeave ? "IZIN" : "HADIR") as AbsensiStatus,
         lembur: false,
-        keterangan: "",
-        lokasi: isBlending && emp ? emp.lokasiDefault : "",
+        keterangan: lockedLeave ? `Cuti: ${lockedLeave.jenisCutiLabel}` : "",
+        lokasi: (lockedLeave || isBlending) && emp ? emp.lokasiDefault : "",
         divisiKerja: "",
         divisiKerjaKedua: "",
       };
 
-      const next: AbsensiDraft = { ...current, ...patch };
+      const next: AbsensiDraft = lockedLeave
+        ? {
+            ...current,
+            ...patch,
+            status: "IZIN",
+            lembur: false,
+            keterangan: `Cuti: ${lockedLeave.jenisCutiLabel}`,
+          }
+        : { ...current, ...patch };
 
       if (!next.lokasi && patch.divisiKerja && isBlendingDept(patch.divisiKerja) && emp) {
         next.lokasi = emp.lokasiDefault;
@@ -269,6 +375,7 @@ export default function NewAttendancePage() {
     setAbsensiMap((prev) => {
       const next = { ...prev };
       displayedEmployees.forEach((emp) => {
+        if (activeLeaveByKaryawanId[emp.id]) return;
         const isBlending = isBlendingDept(emp.departemen);
         const prevData = next[emp.id] || {
           status: "HADIR" as AbsensiStatus,
@@ -391,9 +498,12 @@ export default function NewAttendancePage() {
 
     try {
       const dataToSubmit = displayedEmployees.map((emp) => {
-        const draftStatus = absensiMap[emp.id]?.status || "HADIR";
+        const lockedLeave = activeLeaveByKaryawanId[emp.id];
+        const draftStatus = lockedLeave ? "IZIN" : (absensiMap[emp.id]?.status || "HADIR");
         let submitStatus = draftStatus;
-        let draftKeterangan = absensiMap[emp.id]?.keterangan?.trim() || "";
+        let draftKeterangan = lockedLeave
+          ? `Cuti: ${lockedLeave.jenisCutiLabel}`
+          : (absensiMap[emp.id]?.keterangan?.trim() || "");
 
         if (draftStatus === "SAKIT") {
           submitStatus = "TIDAK_HADIR";
@@ -410,7 +520,7 @@ export default function NewAttendancePage() {
           if (!draftKeterangan.toLowerCase().includes("libur")) {
             draftKeterangan = "Libur" + (draftKeterangan ? ` - ${draftKeterangan}` : "");
           }
-        } else if (draftStatus === "IZIN") {
+        } else if (draftStatus === "IZIN" && !lockedLeave) {
           submitStatus = "IZIN";
           if (!draftKeterangan.toLowerCase().includes("izin")) {
             draftKeterangan = "Izin" + (draftKeterangan ? ` - ${draftKeterangan}` : "");
@@ -420,8 +530,8 @@ export default function NewAttendancePage() {
         return {
           karyawanId: emp.id,
           status: submitStatus,
-          isLembur: Boolean(absensiMap[emp.id]?.lembur),
-          lokasi: (absensiMap[emp.id]?.lokasi || "") as "PJP" | "SP" | "PRIMA",
+          isLembur: lockedLeave ? false : Boolean(absensiMap[emp.id]?.lembur),
+          lokasi: (absensiMap[emp.id]?.lokasi || (lockedLeave ? emp.lokasiDefault : "")) as "PJP" | "SP" | "PRIMA",
           divisiKerja: absensiMap[emp.id]?.divisiKerja || null,
           divisiKerjaKedua: absensiMap[emp.id]?.divisiKerjaKedua || null,
           keterangan: draftKeterangan || undefined,
@@ -673,11 +783,12 @@ export default function NewAttendancePage() {
                   ) : (
                     displayedEmployees.map((employee) => {
                       const isBlending = isBlendingDept(employee.departemen);
+                      const lockedLeave = activeLeaveByKaryawanId[employee.id];
                       const rowData = absensiMap[employee.id] || {
-                        status: "HADIR" as AbsensiStatus,
+                        status: (lockedLeave ? "IZIN" : "HADIR") as AbsensiStatus,
                         lembur: false,
-                        keterangan: "",
-                        lokasi: isBlending ? employee.lokasiDefault : "",
+                        keterangan: lockedLeave ? `Cuti: ${lockedLeave.jenisCutiLabel}` : "",
+                        lokasi: isBlending || lockedLeave ? employee.lokasiDefault : "",
                         divisiKerja: "",
                         divisiKerjaKedua: "",
                       };
@@ -685,16 +796,24 @@ export default function NewAttendancePage() {
                       return (
                         <tr key={employee.id}>
                           <td className="min-w-[180px]">
-                            <b className="cap strong block">
-                              {(employee.namaLengkap || "-").toLowerCase()}
-                            </b>
-                            <span className="dim text-[14px]">
-                              {employee.jabatan}, {employee.departemen}
-                            </span>
+                            <div className="grid gap-1">
+                              <b className="cap strong block">
+                                {(employee.namaLengkap || "-").toLowerCase()}
+                              </b>
+                              <span className="dim text-[14px]">
+                                {employee.jabatan}, {employee.departemen}
+                              </span>
+                              {lockedLeave && (
+                                <Tag className="w-fit border-[var(--warn)] text-[var(--warn)]">
+                                  Cuti aktif: {lockedLeave.jenisCutiLabel}
+                                </Tag>
+                              )}
+                            </div>
                           </td>
                           <td className="min-w-[140px]">
                             <Select
-                              value={rowData.status}
+                              value={lockedLeave ? "IZIN" : rowData.status}
+                              disabled={Boolean(lockedLeave)}
                               onValueChange={(value) =>
                                 updateAbsensi(employee.id, {
                                   status: value as AbsensiStatus,
@@ -788,7 +907,8 @@ export default function NewAttendancePage() {
                             <input
                               type="checkbox"
                               aria-label={`Lembur ${employee.namaLengkap}`}
-                              checked={Boolean(rowData.lembur)}
+                              checked={lockedLeave ? false : Boolean(rowData.lembur)}
+                              disabled={Boolean(lockedLeave)}
                               onChange={(e) =>
                                 updateAbsensi(employee.id, {
                                   lembur: e.target.checked,
@@ -800,15 +920,16 @@ export default function NewAttendancePage() {
                           </td>
                           <td>
                             <span className="hrd-tag">
-                              {hitungHariEfektif(rowData.status, rowData.lembur)}
+                              {hitungHariEfektif(lockedLeave ? "IZIN" : rowData.status, lockedLeave ? false : rowData.lembur)}
                             </span>
                           </td>
                           <td className="min-w-[180px]">
                             {["IZIN", "SAKIT", "ALPA", "LIBUR"].includes(
-                              rowData.status
+                              lockedLeave ? "IZIN" : rowData.status
                             ) ? (
                               <Input
-                                value={rowData.keterangan}
+                                value={lockedLeave ? `Cuti: ${lockedLeave.jenisCutiLabel}` : rowData.keterangan}
+                                disabled={Boolean(lockedLeave)}
                                 onChange={(e) =>
                                   updateAbsensi(employee.id, {
                                     keterangan: e.target.value,

@@ -12,7 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/form/select";
-import { attendanceAPI, employeeAPI } from "@/lib/api";
+import { attendanceAPI, employeeAPI, leaveAPI } from "@/lib/api";
 import {
   PageHeader,
   BentoGrid,
@@ -113,6 +113,11 @@ export default function AttendancePage() {
   const [statsTab, setStatsTab] = useState<"today" | "all">("today");
   const [editingItem, setEditingItem] = useState<any>(null);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [modalActiveLeave, setModalActiveLeave] = useState<{
+    jenisCutiLabel: string;
+    tanggalMulai: string;
+    tanggalSelesai: string;
+  } | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState("");
   const [pdfFileName, setPdfFileName] = useState("");
@@ -335,6 +340,37 @@ export default function AttendancePage() {
       };
     });
 
+  const syncModalLeaveLock = async (karyawanId: string | number, dateStr: string) => {
+    try {
+      const res = await leaveAPI.getActive({ tanggal: dateStr });
+      const found = (res?.items || []).find(
+        (item) => String(item.karyawanId) === String(karyawanId)
+      );
+      if (found) {
+        const info = {
+          jenisCutiLabel: found.jenisCutiLabel || "Cuti",
+          tanggalMulai: found.tanggalMulai,
+          tanggalSelesai: found.tanggalSelesai,
+        };
+        setModalActiveLeave(info);
+        setEditingItem((prev: any) => {
+          if (!prev || prev.selectedDate !== dateStr) return prev;
+          return {
+            ...prev,
+            status: "IZIN",
+            isLembur: false,
+            notes: prev.notes && prev.notes.trim() ? prev.notes : `Cuti: ${info.jenisCutiLabel}`,
+            lokasi: prev.lokasi || prev.employee?.lokasiDefault || "PJP",
+          };
+        });
+      } else {
+        setModalActiveLeave(null);
+      }
+    } catch {
+      setModalActiveLeave(null);
+    }
+  };
+
   const handleEdit = (item: any) => {
     const dates = getDatesInRange(startDate, endDate);
     const defaultDate = dates.includes(todayString) ? todayString : dates[0];
@@ -343,6 +379,7 @@ export default function AttendancePage() {
       return new Date(rec.tanggal).toLocaleDateString("en-CA") === defaultDate;
     });
 
+    setModalActiveLeave(null);
     setEditingItem({
       employee: item.employee,
       datesInRange: dates,
@@ -359,11 +396,13 @@ export default function AttendancePage() {
     });
     setModalError("");
     setShowEditModal(true);
+    void syncModalLeaveLock(item.employee.id, defaultDate);
   };
 
   const handleDateChangeInModal = (dateStr: string) => {
     if (!editingItem) return;
     setModalError("");
+    setModalActiveLeave(null);
     
     const existingRecord = editingItem.allEmployeeRecords.find((rec: any) => {
       return new Date(rec.tanggal).toLocaleDateString("en-CA") === dateStr;
@@ -381,6 +420,7 @@ export default function AttendancePage() {
       divisiKerja: existingRecord ? (existingRecord.divisiKerja || "") : "",
       divisiKerjaKedua: existingRecord ? (existingRecord.divisiKerjaKedua || "") : "",
     });
+    void syncModalLeaveLock(editingItem.employee.id, dateStr);
   };
 
   const handleSaveEdit = async () => {
@@ -395,10 +435,15 @@ export default function AttendancePage() {
       setModalError("");
       setIsLoading(true);
 
-      let submitStatus = editingItem.status;
+      let submitStatus = modalActiveLeave ? "IZIN" : editingItem.status;
       let submitKeterangan = editingItem.notes?.trim() || "";
 
-      if (editingItem.status === "SAKIT") {
+      if (modalActiveLeave) {
+        submitStatus = "IZIN";
+        if (!submitKeterangan) {
+          submitKeterangan = `Cuti: ${modalActiveLeave.jenisCutiLabel}`;
+        }
+      } else if (editingItem.status === "SAKIT") {
         submitStatus = "TIDAK_HADIR";
         if (!submitKeterangan.toLowerCase().includes("sakit")) {
           submitKeterangan = "Sakit" + (submitKeterangan ? ` - ${submitKeterangan}` : "");
@@ -423,14 +468,14 @@ export default function AttendancePage() {
       const isPresent = submitStatus === "HADIR" || submitStatus === "SETENGAH_HARI";
 
       if (editingItem.id) {
-        if (editingItem.status === "BELUM_ABSEN") {
+        if (!modalActiveLeave && editingItem.status === "BELUM_ABSEN") {
           await attendanceAPI.delete(editingItem.id);
         } else {
           await attendanceAPI.update(editingItem.id, {
             hadir: isPresent,
             status: submitStatus,
             setengahHari: submitStatus === "SETENGAH_HARI",
-            isLembur: Boolean(editingItem.isLembur),
+            isLembur: modalActiveLeave ? false : Boolean(editingItem.isLembur),
             keterangan: submitKeterangan,
             lokasi: editingItem.lokasi,
             divisiKerja: editingItem.divisiKerja || null,
@@ -438,14 +483,14 @@ export default function AttendancePage() {
           });
         }
       } else {
-        if (editingItem.status !== "BELUM_ABSEN") {
+        if (modalActiveLeave || editingItem.status !== "BELUM_ABSEN") {
           await attendanceAPI.createJson({
             karyawanId: Number(editingItem.employee.id),
             tanggal: editingItem.selectedDate,
             hadir: isPresent,
             status: submitStatus,
             setengahHari: submitStatus === "SETENGAH_HARI",
-            isLembur: Boolean(editingItem.isLembur),
+            isLembur: modalActiveLeave ? false : Boolean(editingItem.isLembur),
             keterangan: submitKeterangan,
             lokasi: editingItem.lokasi,
             divisiKerja: editingItem.divisiKerja || null,
@@ -1007,10 +1052,22 @@ export default function AttendancePage() {
                 </Select>
               </div>
 
+              {modalActiveLeave && (
+                <div className="border-l-2 border-l-[var(--warn)] bg-[var(--sunken)] px-3 py-2 text-[14px] text-[var(--ink)]">
+                  <Tag className="mr-2 border-[var(--warn)] text-[var(--warn)]">
+                    Cuti aktif: {modalActiveLeave.jenisCutiLabel}
+                  </Tag>
+                  <span>
+                    Absensi pada tanggal ini dikunci ke status <b>Izin</b> tanpa lembur (s/d {modalActiveLeave.tanggalSelesai}).
+                  </span>
+                </div>
+              )}
+
               <div className="hrd-field">
                 <label htmlFor="edit-att-status">Status kehadiran</label>
                 <Select
-                  value={editingItem.status}
+                  value={modalActiveLeave ? "IZIN" : editingItem.status}
+                  disabled={Boolean(modalActiveLeave)}
                   onValueChange={(value) =>
                     setEditingItem({ ...editingItem, status: value })
                   }
@@ -1068,7 +1125,8 @@ export default function AttendancePage() {
                   <label className="hrd-check" htmlFor="edit-lembur">
                     <input
                       type="checkbox"
-                      checked={Boolean(editingItem.isLembur)}
+                      checked={modalActiveLeave ? false : Boolean(editingItem.isLembur)}
+                      disabled={Boolean(modalActiveLeave)}
                       onChange={(e) =>
                         setEditingItem({
                           ...editingItem,

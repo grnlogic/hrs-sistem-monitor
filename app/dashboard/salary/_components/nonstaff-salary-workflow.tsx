@@ -37,10 +37,12 @@ import {
   type InputState,
   type RekapPopupState,
   type CalculatedSnapshot,
+  type FallbackContainerCandidate,
   DEFAULT_POTONGAN,
   toNumber,
   buildDefaultInputState,
   isPiutangCheckedInStep3,
+  pickFallbackContainerRow,
 } from "./nonstaff-salary-shared";
 import { calcGajiBersih } from "@/lib/salary-utils";
 import { getDefaultCurrentWeekRange } from "@/lib/staff-salary-utils";
@@ -310,6 +312,21 @@ export function NonStaffSalaryWorkflow() {
   const [paidOtherLocationWarnings, setPaidOtherLocationWarnings] = useState<
     Array<{ karyawanId: string; nama: string; tanggal: string; lokasi: string; rekapId: string | null }>
   >([]);
+  const [duplicateBonusPotonganWarnings, setDuplicateBonusPotonganWarnings] = useState<
+    Array<{
+      gajiId: string;
+      karyawanId: string;
+      nama: string;
+      rows: Array<{ id: string; tanggal: string; bonus: number; potongan: number }>;
+    }>
+  >([]);
+  const [overlappingDraftWarnings, setOverlappingDraftWarnings] = useState<
+    Array<{
+      karyawanId: string;
+      nama: string;
+      periods: Array<{ gajiId: string; periodeAwal: string; periodeAkhir: string; rekapId: string | null }>;
+    }>
+  >([]);
 
   useEffect(() => {
     if (status === "authenticated" && session?.accessToken) {
@@ -368,6 +385,21 @@ export function NonStaffSalaryWorkflow() {
   useEffect(() => {
     setShowSisaPiutangMap({});
   }, [company, startDate, endDate]);
+
+  const handleCompanyChange = useCallback((nextCompany: CompanyFilter) => {
+    setCompany(nextCompany);
+    setReviewRows([]);
+    setSelectedDivisions([]);
+    setSelectedKaryawanIds([]);
+    setManualHariEfektif({});
+    setSavedHariEfektifByKaryawanId({});
+    setReviewGajiIdByKaryawanId({});
+    setSavingHariEfektifByKaryawanId({});
+    setManualUpahHarian({});
+    setGajiByEmployeePeriod({});
+    setError("");
+    setMessage("");
+  }, []);
 
   const canEditSalary = true;
 
@@ -779,8 +811,8 @@ export function NonStaffSalaryWorkflow() {
       const selectedStart = toApiDate(startDate);
       const selectedEnd = toApiDate(endDate);
 
-      const exactRowByKaryawanId: Record<string, { id: string; periodeAwal: string; periodeAkhir: string; statusPembayaran?: string }> = {};
-      const fallbackRowByKaryawanId: Record<string, { id: string; periodeAwal: string; periodeAkhir: string; statusPembayaran?: string }> = {};
+      const exactRowByKaryawanId: Record<string, FallbackContainerCandidate> = {};
+      const fallbackRowByKaryawanId: Record<string, FallbackContainerCandidate> = {};
       const allGajiIdsByKaryawanId: Record<string, string[]> = {};
 
       generatedRows.forEach((row: any) => {
@@ -827,25 +859,28 @@ export function NonStaffSalaryWorkflow() {
           allGajiIdsByKaryawanId[karyawanId].push(strId);
         }
 
+        const rowPokok = toNumber(row.gajiPokok ?? row.gaji_pokok);
         if (isExactRange) {
           exactRowByKaryawanId[karyawanId] = {
             id: strId,
             periodeAwal: rowStart,
             periodeAkhir: rowEnd,
             statusPembayaran,
+            gajiPokok: rowPokok,
           };
           return;
         }
 
-        const existing = fallbackRowByKaryawanId[karyawanId];
-        if (!existing || rowEnd > existing.periodeAkhir || (rowEnd === existing.periodeAkhir && rowStart > existing.periodeAwal)) {
-          fallbackRowByKaryawanId[karyawanId] = {
+        fallbackRowByKaryawanId[karyawanId] = pickFallbackContainerRow(
+          fallbackRowByKaryawanId[karyawanId],
+          {
             id: strId,
             periodeAwal: rowStart,
             periodeAkhir: rowEnd,
             statusPembayaran,
-          };
-        }
+            gajiPokok: rowPokok,
+          }
+        );
       });
 
       const skippedOtherDetails: Array<{
@@ -958,12 +993,44 @@ export function NonStaffSalaryWorkflow() {
       setSnapshotRows(normalizedSnapshots);
       setDoneBySalaryId({});
       setInputsBySalaryId({});
+      setDuplicateBonusPotonganWarnings([]);
+      setOverlappingDraftWarnings([]);
       setStep(2);
 
       void Promise.all(
         normalizedSnapshots.map(async (row) => {
           try {
-            const detail = await salaryAPI.getBonusPotonganDetail(row.gajiId);
+            const detail = await salaryAPI.getBonusPotonganDetail(row.gajiId, {
+              scopeGajiIds: row.gajiIds && row.gajiIds.length > 0 ? row.gajiIds : [row.gajiId],
+              periodeAwal: startDate,
+              periodeAkhir: endDate,
+              lokasi: company || row.lokasiSlip || undefined,
+            });
+            if (Array.isArray(detail?.duplicateBonusPotonganRows) && detail.duplicateBonusPotonganRows.length > 1) {
+              setDuplicateBonusPotonganWarnings((prev) => [
+                ...prev.filter((w) => w.karyawanId !== row.karyawanId),
+                {
+                  gajiId: row.gajiId,
+                  karyawanId: row.karyawanId,
+                  nama: row.nama,
+                  rows: detail.duplicateBonusPotonganRows,
+                },
+              ]);
+            }
+            if (
+              detail?.overlappingDraftWarning &&
+              Array.isArray(detail.overlappingDraftWarning.periods) &&
+              detail.overlappingDraftWarning.periods.length > 0
+            ) {
+              setOverlappingDraftWarnings((prev) => [
+                ...prev.filter((w) => w.karyawanId !== row.karyawanId),
+                {
+                  karyawanId: row.karyawanId,
+                  nama: row.nama,
+                  periods: detail.overlappingDraftWarning.periods,
+                },
+              ]);
+            }
             const isDraftSaved = Boolean(detail?.isDraftSaved || detail?.isBonusSaved);
 
             const bonusFromApi: SalaryItem[] = Array.isArray(detail?.bonusItems)
@@ -1101,7 +1168,12 @@ export function NonStaffSalaryWorkflow() {
     }
 
     try {
-      const detail = await salaryAPI.getBonusPotonganDetail(row.gajiId);
+      const detail = await salaryAPI.getBonusPotonganDetail(row.gajiId, {
+        scopeGajiIds: row.gajiIds && row.gajiIds.length > 0 ? row.gajiIds : [row.gajiId],
+        periodeAwal: startDate,
+        periodeAkhir: endDate,
+        lokasi: company || row.lokasiSlip || undefined,
+      });
       const isDraftSaved = Boolean(detail?.isDraftSaved || detail?.isBonusSaved);
 
       const bonusFromApi: SalaryItem[] = Array.isArray(detail?.bonusItems)
@@ -1351,7 +1423,17 @@ export function NonStaffSalaryWorkflow() {
         pakaiUangPribadi: finalState.pakaiUangPribadi,
         bayarMingguIni: finalState.bayarMingguIni !== false,
         nominalCicilan: finalState.nominalCicilan ?? null,
+        scopeGajiIds:
+          selectedSnapshot.gajiIds && selectedSnapshot.gajiIds.length > 0
+            ? selectedSnapshot.gajiIds
+            : [selectedSnapshot.gajiId],
+        periodeAwal: startDate,
+        periodeAkhir: endDate,
+        lokasi: company || selectedSnapshot.lokasiSlip || undefined,
       });
+      setDuplicateBonusPotonganWarnings((prev) =>
+        prev.filter((w) => w.karyawanId !== selectedSnapshot.karyawanId)
+      );
 
       setInputsBySalaryId((prev) => ({
         ...prev,
@@ -1819,7 +1901,7 @@ export function NonStaffSalaryWorkflow() {
           canEditSalary={canEditSalary}
           submitting={submitting}
           company={company}
-          onCompanyChange={setCompany}
+          onCompanyChange={handleCompanyChange}
           handleShowData={handleShowData}
           handleHariEfektifBlur={handleHariEfektifBlur}
           handleConfirmAndContinue={handleConfirmAndContinue}
@@ -1838,6 +1920,8 @@ export function NonStaffSalaryWorkflow() {
           onMarkAllDone={handleMarkAllDone}
           paidSkippedEmployees={paidSkippedEmployees}
           paidOtherLocationWarnings={paidOtherLocationWarnings}
+          duplicateBonusPotonganWarnings={duplicateBonusPotonganWarnings}
+          overlappingDraftWarnings={overlappingDraftWarnings}
         />
       ) : null}
 

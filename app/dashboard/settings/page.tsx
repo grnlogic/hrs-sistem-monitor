@@ -247,8 +247,8 @@ export default function SettingsPage() {
       </BentoGrid>
 
       <Dialog open={isPreviewDialogOpen} onOpenChange={setIsPreviewDialogOpen}>
-        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
+        <DialogContent className="w-[min(640px,calc(100vw-2rem))] max-h-[90dvh] overflow-y-auto overflow-x-hidden">
+          <DialogHeader className="min-w-0 pr-8">
             <DialogTitle className="text-[var(--danger)]">
               Konfirmasi Restore Database
             </DialogTitle>
@@ -258,22 +258,22 @@ export default function SettingsPage() {
           </DialogHeader>
 
           {previewData && (
-            <div className="space-y-4 text-[14px]">
-              <div className="border border-[var(--line)] bg-[var(--sunken)] p-4">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
+            <div className="min-w-0 space-y-4 text-[14px]">
+              <div className="rounded-lg border border-[var(--line)] bg-[var(--sunken)] p-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="min-w-0">
                     <span className="text-[var(--ink2)]">Nama File</span>
-                    <p className="font-medium truncate text-[var(--ink)]">
+                    <p className="font-medium truncate text-[var(--ink)]" title={previewData.fileName}>
                       {previewData.fileName}
                     </p>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-[var(--ink2)]">Ukuran File</span>
                     <p className="font-medium text-[var(--ink)]">
                       {previewData.fileSizeFormatted}
                     </p>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-[var(--ink2)]">
                       Estimasi Statement SQL
                     </span>
@@ -281,7 +281,7 @@ export default function SettingsPage() {
                       {previewData.statementCount.toLocaleString()} statements
                     </p>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <span className="text-[var(--ink2)]">Status Validasi</span>
                     <p className="font-medium text-[var(--ok)]">
                       Valid Dump PostgreSQL
@@ -290,27 +290,27 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <span className="font-medium text-[var(--ink2)]">
+              <div className="min-w-0 space-y-1.5">
+                <span className="block font-medium text-[var(--ink2)]">
                   Pratinjau Header File Dump:
                 </span>
-                <pre className="p-3 bg-[var(--sunken)] text-[var(--ink)] border border-[var(--line)] font-mono text-[14px] leading-relaxed max-h-36 overflow-y-auto whitespace-pre-wrap">
+                <pre className="w-full max-w-full rounded-lg p-3 bg-[var(--sunken)] text-[var(--ink)] border border-[var(--line)] font-mono text-[13px] leading-relaxed max-h-36 overflow-y-auto overflow-x-auto whitespace-pre-wrap break-all overscroll-contain">
                   {previewData.previewLines.join("\n")}
                 </pre>
               </div>
 
-              <div className="border-l-2 border-l-[var(--danger)] bg-[var(--sunken)] p-4 space-y-1">
+              <div className="rounded-r-lg border-l-2 border-l-[var(--danger)] bg-[var(--sunken)] p-4 space-y-1">
                 <p className="font-bold text-[var(--danger)]">
                   PERINGATAN OPERASI DESTRUKTIF
                 </p>
-                <p className="text-[var(--ink)] leading-relaxed">
+                <p className="text-[var(--ink)] leading-relaxed break-words">
                   Restore database akan <strong>MENGHAPUS dan MENIMPA</strong>{" "}
                   seluruh data saat ini dengan data dari file backup. Proses ini
                   tidak dapat dibatalkan.
                 </p>
               </div>
 
-              <div className="border border-[var(--danger)] bg-[var(--surface)] p-4 hrd-field">
+              <div className="min-w-0 rounded-lg border border-[var(--danger)] bg-[var(--surface)] p-4 hrd-field">
                 <Label htmlFor="confirmCode">
                   Ketik kata &quot;RESTORE&quot; di bawah ini untuk konfirmasi:
                 </Label>
@@ -320,13 +320,13 @@ export default function SettingsPage() {
                   placeholder="Ketik RESTORE"
                   value={confirmText}
                   onChange={(e) => setConfirmText(e.target.value)}
-                  className="font-mono tracking-wider uppercase border-[var(--danger)]"
+                  className="w-full min-w-0 font-mono tracking-wider uppercase border-[var(--danger)]"
                 />
               </div>
             </div>
           )}
 
-          <DialogFooter className="mt-4 border-t border-[var(--line)] pt-4 flex justify-end gap-2">
+          <DialogFooter className="min-w-0 mt-4 border-t border-[var(--line)] pt-4 flex flex-wrap justify-end gap-2">
             <Button
               type="button"
               variant="outline"

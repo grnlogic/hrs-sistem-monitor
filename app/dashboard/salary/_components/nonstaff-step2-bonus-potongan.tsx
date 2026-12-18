@@ -37,6 +37,17 @@ type NonStaffStep2Props = {
     lokasi: string;
     rekapId: string | null;
   }>;
+  duplicateBonusPotonganWarnings?: Array<{
+    gajiId: string;
+    karyawanId: string;
+    nama: string;
+    rows: Array<{ id: string; tanggal: string; bonus: number; potongan: number }>;
+  }>;
+  overlappingDraftWarnings?: Array<{
+    karyawanId: string;
+    nama: string;
+    periods: Array<{ gajiId: string; periodeAwal: string; periodeAkhir: string; rekapId: string | null }>;
+  }>;
 };
 
 export function NonStaffStep2BonusPotongan(props: NonStaffStep2Props) {
@@ -51,6 +62,8 @@ export function NonStaffStep2BonusPotongan(props: NonStaffStep2Props) {
     onMarkAllDone,
     paidSkippedEmployees,
     paidOtherLocationWarnings = [],
+    duplicateBonusPotonganWarnings = [],
+    overlappingDraftWarnings = [],
   } = props;
 
   const [isDataFixDialogOpen, setIsDataFixDialogOpen] = useState(false);
@@ -99,6 +112,50 @@ export function NonStaffStep2BonusPotongan(props: NonStaffStep2Props) {
                       {item.lokasi}
                     </strong>
                     {item.rekapId ? ` (Rekap #${item.rekapId})` : ""}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {duplicateBonusPotonganWarnings.length > 0 && (
+            <div className="mb-4 border-l-2 border-l-[var(--warn)] bg-[var(--sunken)] px-4 py-3 text-[14px] text-[var(--ink)]">
+              <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                <Tag className="border-[var(--warn)] text-[var(--warn)]">
+                  Bonus/potongan ganda terdeteksi
+                </Tag>
+                <span className="font-medium">
+                  {duplicateBonusPotonganWarnings.length} karyawan memiliki bonus/potongan mingguan di lebih dari 1 baris harian pada rentang ini. Klik <b>Input → Simpan</b> untuk menyatukannya ke baris penampung tunggal.
+                </span>
+              </div>
+              <ul className="list-disc list-inside space-y-0.5 text-[var(--ink2)]">
+                {duplicateBonusPotonganWarnings.map((warn) => (
+                  <li key={`dup-bonus-potongan-${warn.karyawanId}`}>
+                    <span className="font-medium text-[var(--ink)]">{warn.nama}</span>:{" "}
+                    {warn.rows.map((r) => `#${r.id} (${r.tanggal})`).join(", ")}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {overlappingDraftWarnings.length > 0 && (
+            <div className="mb-4 border-l-2 border-l-[var(--warn)] bg-[var(--sunken)] px-4 py-3 text-[14px] text-[var(--ink)]">
+              <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                <Tag className="border-[var(--warn)] text-[var(--warn)]">
+                  Irisan draft periode lain
+                </Tag>
+                <span className="font-medium">
+                  Rentang tanggal beririsan dengan draft/rekap Belum Dibayar lain yang sudah memiliki bonus/potongan di lokasi yang sama ({overlappingDraftWarnings.length} karyawan).
+                </span>
+              </div>
+              <ul className="list-disc list-inside space-y-0.5 text-[var(--ink2)]">
+                {overlappingDraftWarnings.map((warn) => (
+                  <li key={`overlap-${warn.karyawanId}`}>
+                    <span className="font-medium text-[var(--ink)]">{warn.nama}</span>:{" "}
+                    {warn.periods
+                      .map((p) => `${p.periodeAwal}..${p.periodeAkhir}${p.rekapId ? ` (Rekap #${p.rekapId})` : ""}`)
+                      .join(", ")}
                   </li>
                 ))}
               </ul>

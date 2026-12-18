@@ -15,16 +15,33 @@ interface CompanySwitcherProps {
   value: string;
   onChange: (value: CompanyCode) => void;
   allowAll?: boolean;
+  placeholderLabel?: string;
   className?: string;
+}
+
+export function getCompanySwitcherOptions(
+  allowAll = true,
+  placeholderLabel?: string
+): { value: CompanyCode; label: string; short: string }[] {
+  if (allowAll) return COMPANIES;
+  const companyItems = COMPANIES.filter((c) => c.value !== "");
+  if (placeholderLabel) {
+    return [
+      { value: "", label: placeholderLabel, short: "" },
+      ...companyItems,
+    ];
+  }
+  return companyItems;
 }
 
 export function CompanySwitcher({
   value,
   onChange,
   allowAll = true,
+  placeholderLabel,
   className = "",
 }: CompanySwitcherProps) {
-  const options = allowAll ? COMPANIES : COMPANIES.filter((c) => c.value !== "");
+  const options = getCompanySwitcherOptions(allowAll, placeholderLabel);
 
   return (
     <select
@@ -34,7 +51,7 @@ export function CompanySwitcher({
       className={`hrd-select w-auto min-w-[200px] ${className}`}
     >
       {options.map((c) => (
-        <option key={c.value || "all"} value={c.value}>
+        <option key={c.value || "__empty"} value={c.value}>
           {c.label}
         </option>
       ))}

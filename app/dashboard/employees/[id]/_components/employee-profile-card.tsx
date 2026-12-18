@@ -1,12 +1,14 @@
 import type React from "react";
 import { useState } from "react";
 import { Tag } from "@/components/ui/hrd";
+import { getActiveLeaveCountdown } from "@/lib/cuti-display";
 import { getStatusBadge } from "./utils";
 
 interface EmployeeProfileCardProps {
   employee: any;
   avatarSrc: string;
   leaveInfo: any;
+  leaveHistory?: any[];
   uploadError: string;
   uploading: boolean;
   handleUploadFoto: (e: React.ChangeEvent<HTMLInputElement>) => void;
@@ -16,11 +18,13 @@ export function EmployeeProfileCard({
   employee,
   avatarSrc,
   leaveInfo,
+  leaveHistory = [],
   uploadError,
   uploading,
   handleUploadFoto,
 }: EmployeeProfileCardProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const activeLeaveCountdown = getActiveLeaveCountdown(leaveHistory);
 
   const initials = String(employee?.name || "?")
     .split(" ")
@@ -77,6 +81,11 @@ export function EmployeeProfileCard({
             <span className="mono">NIK {employee.nip}</span>
             {getStatusBadge(employee.status)}
             {employee.isNonStaffBulanan && <Tag>Non-Staff (Bulanan)</Tag>}
+            {activeLeaveCountdown && (
+              <Tag className="border-[var(--warn)] text-[var(--warn)]">
+                {activeLeaveCountdown.label}
+              </Tag>
+            )}
           </div>
           {uploadError && (
             <p className="mt-2 text-[14px] text-[var(--danger)]" role="alert">

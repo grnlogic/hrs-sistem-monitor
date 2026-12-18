@@ -113,6 +113,7 @@ export function NonStaffStep1Review(props: NonStaffStep1Props) {
                 onChange={onCompanyChange}
                 className="w-full"
                 allowAll={false}
+                placeholderLabel="-- Pilih Perusahaan --"
               />
               {!company && (
                 <span className="hrd-hint">Pilih perusahaan terlebih dahulu</span>

@@ -215,4 +215,36 @@ export function buildDefaultInputState(): InputState {
   };
 }
 
+export type FallbackContainerCandidate = {
+  id: string;
+  periodeAwal: string;
+  periodeAkhir: string;
+  statusPembayaran?: string;
+  gajiPokok?: number;
+};
+
+/**
+ * Pilih baris penampung bonus/potongan mingguan dalam rentang & lokasi:
+ * prioritas baris terakhir dengan gajiPokok > 0; jika tidak ada, fallback ke baris terakhir.
+ */
+export function pickFallbackContainerRow(
+  existing: FallbackContainerCandidate | undefined,
+  candidate: FallbackContainerCandidate
+): FallbackContainerCandidate {
+  if (!existing) return candidate;
+
+  const existingHasPokok = Number(existing.gajiPokok || 0) > 0;
+  const candidateHasPokok = Number(candidate.gajiPokok || 0) > 0;
+
+  if (candidateHasPokok !== existingHasPokok) {
+    return candidateHasPokok ? candidate : existing;
+  }
+
+  if (candidate.periodeAkhir > existing.periodeAkhir) return candidate;
+  if (candidate.periodeAkhir < existing.periodeAkhir) return existing;
+  if (candidate.periodeAwal > existing.periodeAwal) return candidate;
+  if (candidate.periodeAwal < existing.periodeAwal) return existing;
+  return String(candidate.id) > String(existing.id) ? candidate : existing;
+}
+
 export { CompanyBadge } from "./company-badge";
