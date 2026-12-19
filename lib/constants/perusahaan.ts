@@ -1,6 +1,6 @@
 export const NAMA_PT: Record<string, string> = {
   PJP: "PT. Padud Jaya Putera",
-  SP: "PR. Sunarya Putra Jaya",
+  SP: "PR Sunarya Putera",
   PRIMA: "PT. Primajaya Tobacco",
 };
 
@@ -12,7 +12,7 @@ export const LOKASI_PT: Record<string, string> = {
 
 export const NAMA_PT_LENGKAP: Record<string, string> = {
   PJP: "PT. Padud Jaya Putera - Jelat",
-  SP: "PR. Sunarya Putra Jaya - CPD",
+  SP: "PR Sunarya Putera - CPD",
   PRIMA: "PT. Primajaya Tobacco - Ciamis",
 };
 

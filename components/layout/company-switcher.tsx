@@ -1,13 +1,14 @@
 "use client";
 
 import React from "react";
+import { NAMA_PT } from "@/lib/constants/perusahaan";
 
 export type CompanyCode = "" | "PJP" | "SP" | "PRIMA";
 
 export const COMPANIES: { value: CompanyCode; label: string; short: string }[] = [
   { value: "", label: "Semua Perusahaan", short: "Semua" },
   { value: "PJP", label: "PT. Padud Jaya Putera", short: "PJP" },
-  { value: "SP", label: "PT. Surya Putra", short: "SP" },
+  { value: "SP", label: NAMA_PT.SP, short: "SP" },
   { value: "PRIMA", label: "PT. Primajaya Tobacco", short: "PRIMA" },
 ];
 
