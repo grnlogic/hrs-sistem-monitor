@@ -41,6 +41,7 @@ import {
   DEFAULT_POTONGAN,
   toNumber,
   buildDefaultInputState,
+  buildNonStaffPiutangPlan,
   isPiutangCheckedInStep3,
   pickFallbackContainerRow,
 } from "./nonstaff-salary-shared";
@@ -249,7 +250,7 @@ function shouldAutoCheckSisaPiutang(params: {
   if (!params.piutangInfo || params.piutangInfo.aktif === false) return false;
   if (Number(params.piutangInfo.sisaSaldo || 0) <= 0) return false;
   if (params.sudahBayarDiLokasiLain) return false;
-  if (params.bayarMingguIni === false) return false;
+  if (params.bayarMingguIni !== true) return false;
   const nominal =
     params.nominalCicilan != null
       ? Number(params.nominalCicilan)
@@ -445,7 +446,7 @@ export function NonStaffSalaryWorkflow() {
     const input = inputsBySalaryId[row.gajiId] || buildDefaultInputState();
     const totalBonus = input.bonusItems.reduce((sum, item) => sum + toNumber(item.nominal), 0);
     const effectivePotonganItems =
-      input.bayarMingguIni === false || input.pakaiUangPribadi
+      input.bayarMingguIni !== true || input.pakaiUangPribadi
         ? input.potonganItems.filter((item) => item.judul.toLowerCase() !== "pinjaman")
         : input.potonganItems;
     const totalPotongan = effectivePotonganItems.reduce((sum, item) => sum + toNumber(item.nominal), 0);
@@ -1144,8 +1145,8 @@ export function NonStaffSalaryWorkflow() {
 
         const pakaiUangPribadi = Boolean(detail?.pakaiUangPribadi || detail?.piutangPlan?.pakaiUangPribadi);
         const sudahBayarDiLokasiLain = Boolean(detail?.sudahBayarDiLokasiLain);
-        const defaultBayarMingguIni = sudahBayarDiLokasiLain ? false : true;
-        const bayarMingguIni = detail?.piutangPlan?.bayarMingguIni ?? defaultBayarMingguIni;
+        const bayarMingguIni =
+          detail?.piutangPlan?.bayarMingguIni === true && !sudahBayarDiLokasiLain;
         const infoCicilanLain = detail?.infoCicilanLain || null;
 
         const effectiveNominalCicilan =
@@ -1364,8 +1365,8 @@ export function NonStaffSalaryWorkflow() {
         potonganItems: finalState.potonganItems.filter((item) => item.judul.trim()),
         sisaPiutang: finalState.sisaPiutang,
         pakaiUangPribadi: finalState.pakaiUangPribadi,
-        bayarMingguIni: finalState.bayarMingguIni !== false,
-        nominalCicilan: finalState.nominalCicilan ?? null,
+        bayarMingguIni: finalState.bayarMingguIni === true,
+        nominalCicilan: finalState.bayarMingguIni === true ? (finalState.nominalCicilan ?? null) : null,
         scopeGajiIds:
           selectedSnapshot.gajiIds && selectedSnapshot.gajiIds.length > 0
             ? selectedSnapshot.gajiIds
@@ -1390,7 +1391,7 @@ export function NonStaffSalaryWorkflow() {
       // Sinkronkan auto-centang sisa piutang untuk karyawan yang baru disimpan
       const autoCheckSisaPiutang = shouldAutoCheckSisaPiutang({
         piutangInfo: finalState.piutangInfo,
-        bayarMingguIni: finalState.bayarMingguIni !== false,
+        bayarMingguIni: finalState.bayarMingguIni === true,
         nominalCicilan: finalState.nominalCicilan,
         sudahBayarDiLokasiLain: finalState.sudahBayarDiLokasiLain,
       });
@@ -1449,7 +1450,7 @@ export function NonStaffSalaryWorkflow() {
       const input = inputsBySalaryId[row.gajiId] || buildDefaultInputState();
       const calc = calculatedForSnapshot(row);
       const effectivePotonganItems =
-        input.bayarMingguIni === false || input.pakaiUangPribadi
+        input.bayarMingguIni !== true || input.pakaiUangPribadi
           ? input.potonganItems.filter((item) => item.judul.toLowerCase() !== "pinjaman")
           : input.potonganItems;
 
@@ -1460,7 +1461,7 @@ export function NonStaffSalaryWorkflow() {
 
       // Hitung cicilan tunai jika bayar pakai uang pribadi
       const cicilanTunai =
-        input.pakaiUangPribadi && input.bayarMingguIni !== false
+        input.pakaiUangPribadi && input.bayarMingguIni === true
           ? input.nominalCicilan != null
             ? Number(input.nominalCicilan)
             : Number(input.piutangInfo?.jumlahCicilan || 0)
@@ -1550,7 +1551,7 @@ export function NonStaffSalaryWorkflow() {
       const input = inputsBySalaryId[row.gajiId] || buildDefaultInputState();
       const calc = calculatedForSnapshot(row);
       const effectivePotonganItems =
-        input.bayarMingguIni === false || input.pakaiUangPribadi
+        input.bayarMingguIni !== true || input.pakaiUangPribadi
           ? input.potonganItems.filter((item) => item.judul.toLowerCase() !== "pinjaman")
           : input.potonganItems;
       return {
@@ -1574,8 +1575,8 @@ export function NonStaffSalaryWorkflow() {
       input?.bonusItems?.forEach((item) => {
         if (item.judul.trim() && toNumber(item.nominal) > 0) activeBonusCols.add(item.judul.trim());
       });
-      const effectivePotongan = input?.bayarMingguIni === false
-        ? input.potonganItems.filter((item) => item.judul.toLowerCase() !== "pinjaman")
+      const effectivePotongan = input?.bayarMingguIni !== true
+        ? (input?.potonganItems || []).filter((item) => item.judul.toLowerCase() !== "pinjaman")
         : (input?.potonganItems || []);
       effectivePotongan.forEach((item) => {
         if (item.judul.trim() && toNumber(item.nominal) > 0) activePotonganCols.add(item.judul.trim());
@@ -1675,15 +1676,9 @@ export function NonStaffSalaryWorkflow() {
         kikipingNominal: signatures.kikipingNominal,
         gajiIds: flattenedGajiIds,
         // Plan cicilan piutang per karyawan dari dialog Fase 2 — dieksekusi FINAL di endpoint rekap.
-        piutangPlans: snapshotRows.map((r) => {
-          const input = inputsBySalaryId[r.gajiId] || buildDefaultInputState();
-          return {
-            gajiId: r.gajiId,
-            bayarMingguIni: input.bayarMingguIni !== false,
-            nominalCicilan: input.nominalCicilan ?? null,
-            pakaiUangPribadi: Boolean(input.pakaiUangPribadi),
-          };
-        }),
+        piutangPlans: snapshotRows.map((r) =>
+          buildNonStaffPiutangPlan(r.gajiId, inputsBySalaryId[r.gajiId] || buildDefaultInputState())
+        ),
       });
 
       // Langkah 2: Update status lokal di UI secara langsung tanpa reload manual

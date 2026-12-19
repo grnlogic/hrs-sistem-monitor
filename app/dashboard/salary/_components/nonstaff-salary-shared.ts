@@ -90,7 +90,7 @@ export type InputState = {
   potonganItems: SalaryItem[];
   sisaPiutang?: number | null;
   pakaiUangPribadi?: boolean;
-  /** Default true: cicilan piutang dipotong minggu ini. Uncheck = skip minggu ini. */
+  /** Default false: cicilan piutang hanya dipotong minggu ini bila dicentang eksplisit oleh admin. */
   bayarMingguIni?: boolean;
   /** Nominal cicilan minggu ini (bisa di-override; null = pakai jumlahCicilan). */
   nominalCicilan?: number | null;
@@ -128,8 +128,8 @@ export function hasActiveOrPresentPiutang(input?: InputState | null): boolean {
   // Jika sudah bayar di lokasi lain pada minggu ini, jangan centang di lokasi ini
   if (input.sudahBayarDiLokasiLain) return false;
 
-  // Jika bayarMingguIni secara eksplisit diset false (skip cicilan minggu ini)
-  if (input.bayarMingguIni === false) return false;
+  // Hanya berlaku bila admin secara eksplisit mencentang Bayar Minggu Ini
+  if (input.bayarMingguIni !== true) return false;
 
   // 1. Cek dari piutangInfo aktif dan sisaSaldo > 0
   if (input.piutangInfo && input.piutangInfo.aktif !== false) {
@@ -209,9 +209,31 @@ export function buildDefaultInputState(): InputState {
   return {
     bonusItems: DEFAULT_BONUS.map((item) => ({ ...item })),
     potonganItems: DEFAULT_POTONGAN.map((item) => ({ ...item })),
-    bayarMingguIni: true,
+    bayarMingguIni: false,
     nominalCicilan: null,
     manualGajiBersih: null,
+  };
+}
+
+/**
+ * Bangun plan cicilan piutang untuk dikirim ke POST /api/gaji/rekap-nonstaff.
+ * Tanpa centang eksplisit (bayarMingguIni === true), tidak memotong piutang.
+ */
+export function buildNonStaffPiutangPlan(
+  gajiId: string,
+  input?: InputState | null
+): {
+  gajiId: string;
+  bayarMingguIni: boolean;
+  nominalCicilan: number | null;
+  pakaiUangPribadi: boolean;
+} {
+  const bayarMingguIni = input?.bayarMingguIni === true;
+  return {
+    gajiId,
+    bayarMingguIni,
+    nominalCicilan: bayarMingguIni ? (input?.nominalCicilan ?? null) : null,
+    pakaiUangPribadi: bayarMingguIni && Boolean(input?.pakaiUangPribadi),
   };
 }
 

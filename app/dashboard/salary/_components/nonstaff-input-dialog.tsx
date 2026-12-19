@@ -108,7 +108,7 @@ export function NonStaffInputDialog(props: NonStaffInputDialogProps) {
   const piutangKonflik = Boolean(draftState.piutangKonflik);
   const piutangAktifCount = Number(draftState.piutangAktifCount || 0);
   const pakaiUangPribadi = draftState.pakaiUangPribadi || false;
-  const bayarMingguIni = draftState.bayarMingguIni !== false;
+  const bayarMingguIni = draftState.bayarMingguIni === true;
   const sisaSaldoPiutang = Number(piutangInfo?.sisaSaldo || 0);
   const nominalCicilanDefault = Number(piutangInfo?.jumlahCicilan || 0);
   const nominalOverride = draftState.nominalCicilan ?? nominalCicilanDefault;
@@ -228,13 +228,14 @@ export function NonStaffInputDialog(props: NonStaffInputDialogProps) {
 
   const handleSave = () => {
     if (!selectedSnapshot) return;
+    const bayar = draftState.bayarMingguIni === true;
     const finalDraft: InputState = {
       ...draftState,
       sisaPiutang: liveSisaPiutang,
-      bayarMingguIni: draftState.bayarMingguIni !== false,
-      nominalCicilan: draftState.bayarMingguIni !== false ? draftState.nominalCicilan : null,
+      bayarMingguIni: bayar,
+      nominalCicilan: bayar ? draftState.nominalCicilan : null,
       potonganItems:
-        draftState.bayarMingguIni !== false && !draftState.pakaiUangPribadi
+        bayar && !draftState.pakaiUangPribadi
           ? draftState.potonganItems
           : draftState.potonganItems.filter((i) => i.judul.toLowerCase() !== "pinjaman"),
     };
