@@ -1,5 +1,6 @@
 "use client";
 
+import "@/lib/browser-polyfills";
 import { SessionProvider } from "next-auth/react";
 import type { ReactNode } from "react";
 

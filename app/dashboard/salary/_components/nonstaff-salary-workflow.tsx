@@ -286,6 +286,11 @@ export function NonStaffSalaryWorkflow() {
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const [inputsBySalaryId, setInputsBySalaryId] = useState<Record<string, InputState>>({});
+  const [detailStatusBySalaryId, setDetailStatusBySalaryId] = useState<
+    Record<string, "idle" | "loading" | "loaded" | "error">
+  >({});
+  const [detailErrorBySalaryId, setDetailErrorBySalaryId] = useState<Record<string, string>>({});
+  const inFlightDetailRef = useRef<Map<string, Promise<void>>>(new Map());
   const [doneBySalaryId, setDoneBySalaryId] = useState<Record<string, boolean>>({});
   const [showSisaPiutangMap, setShowSisaPiutangMap] = useState<Record<string, boolean>>({});
   const [previewDialogOpen, setPreviewDialogOpen] = useState(false);
@@ -659,7 +664,7 @@ export function NonStaffSalaryWorkflow() {
         // memfilter di record absensi, bukan di karyawan). Exclude 0-hari dilakukan
         // di buildAttendanceSummary.
         employeeAPI.getAll(),
-        attendanceAPI.getAll(company),
+        attendanceAPI.getAll(company, startDate, endDate),
         salaryAPI.getGajiByDateRange(startDate, endDate, undefined, undefined, company),
       ]);
 
@@ -993,140 +998,22 @@ export function NonStaffSalaryWorkflow() {
       setSnapshotRows(normalizedSnapshots);
       setDoneBySalaryId({});
       setInputsBySalaryId({});
+      setDetailStatusBySalaryId({});
+      setDetailErrorBySalaryId({});
+      inFlightDetailRef.current.clear();
       setDuplicateBonusPotonganWarnings([]);
       setOverlappingDraftWarnings([]);
       setStep(2);
 
+      // Batasi concurrency prefetch (maks 4 paralel) agar browser lama / pool koneksi HTTP/1.1 tidak jenuh
+      const queue = [...normalizedSnapshots];
+      const workerCount = Math.min(4, queue.length);
       void Promise.all(
-        normalizedSnapshots.map(async (row) => {
-          try {
-            const detail = await salaryAPI.getBonusPotonganDetail(row.gajiId, {
-              scopeGajiIds: row.gajiIds && row.gajiIds.length > 0 ? row.gajiIds : [row.gajiId],
-              periodeAwal: startDate,
-              periodeAkhir: endDate,
-              lokasi: company || row.lokasiSlip || undefined,
-            });
-            if (Array.isArray(detail?.duplicateBonusPotonganRows) && detail.duplicateBonusPotonganRows.length > 1) {
-              setDuplicateBonusPotonganWarnings((prev) => [
-                ...prev.filter((w) => w.karyawanId !== row.karyawanId),
-                {
-                  gajiId: row.gajiId,
-                  karyawanId: row.karyawanId,
-                  nama: row.nama,
-                  rows: detail.duplicateBonusPotonganRows,
-                },
-              ]);
-            }
-            if (
-              detail?.overlappingDraftWarning &&
-              Array.isArray(detail.overlappingDraftWarning.periods) &&
-              detail.overlappingDraftWarning.periods.length > 0
-            ) {
-              setOverlappingDraftWarnings((prev) => [
-                ...prev.filter((w) => w.karyawanId !== row.karyawanId),
-                {
-                  karyawanId: row.karyawanId,
-                  nama: row.nama,
-                  periods: detail.overlappingDraftWarning.periods,
-                },
-              ]);
-            }
-            const isDraftSaved = Boolean(detail?.isDraftSaved || detail?.isBonusSaved);
-
-            const bonusFromApi: SalaryItem[] = Array.isArray(detail?.bonusItems)
-              ? detail.bonusItems.map((item: any) => ({
-                  id: item.id ? String(item.id) : undefined,
-                  judul: String(item.judul || ""),
-                  nominal: toNumber(item.nominal),
-                }))
-              : [];
-            const normalizedBonus = isDraftSaved
-              ? bonusFromApi
-              : (bonusFromApi.length > 0 ? bonusFromApi : buildDefaultInputState().bonusItems);
-
-            const potonganFromApi: SalaryItem[] = Array.isArray(detail?.potonganItems)
-              ? detail.potonganItems.map((item: any) => ({
-                  id: item.id ? String(item.id) : undefined,
-                  judul: String(item.judul || ""),
-                  nominal: toNumber(item.nominal),
-                  isDefault: Boolean(item.isDefault),
-                }))
-              : [];
-
-            const normalizedPotongan = isDraftSaved
-              ? potonganFromApi
-              : (() => {
-                  const result = [...DEFAULT_POTONGAN.map((item) => ({ ...item }))];
-                  for (const potongan of potonganFromApi) {
-                    const targetIndex = result.findIndex(
-                      (base) => base.judul.toLowerCase() === potongan.judul.toLowerCase()
-                    );
-                    if (targetIndex >= 0) {
-                      result[targetIndex] = {
-                        ...result[targetIndex],
-                        id: potongan.id,
-                        nominal: potongan.nominal,
-                        isDefault: true,
-                      };
-                    } else {
-                      result.push({ ...potongan, isDefault: false });
-                    }
-                  }
-                  return result;
-                })();
-
-            const pakaiUangPribadi = Boolean(detail?.pakaiUangPribadi || detail?.piutangPlan?.pakaiUangPribadi);
-            const sudahBayarDiLokasiLain = Boolean(detail?.sudahBayarDiLokasiLain);
-            const defaultBayarMingguIni = sudahBayarDiLokasiLain ? false : true;
-            const bayarMingguIni = detail?.piutangPlan?.bayarMingguIni ?? defaultBayarMingguIni;
-            const infoCicilanLain = detail?.infoCicilanLain || null;
-
-            const effectiveNominalCicilan =
-              detail?.cicilanNominal != null
-                ? Number(detail.cicilanNominal)
-                : detail?.piutangPlan?.nominalCicilan != null
-                  ? Number(detail.piutangPlan.nominalCicilan)
-                  : detail?.piutang?.jumlahCicilan != null
-                    ? Number(detail.piutang.jumlahCicilan)
-                    : null;
-
-            setInputsBySalaryId((prev) => ({
-              ...prev,
-              [row.gajiId]: {
-                bonusItems: normalizedBonus,
-                potonganItems: normalizedPotongan,
-                sisaPiutang: detail?.sisaPiutang !== undefined ? detail.sisaPiutang : null,
-                bayarMingguIni,
-                nominalCicilan: effectiveNominalCicilan,
-                pakaiUangPribadi,
-                piutangInfo: detail?.piutang || null,
-                piutangKonflik: Boolean(detail?.piutangKonflik),
-                piutangAktifCount: Number(detail?.piutangAktifCount || 0),
-                isDraftSaved,
-                isBonusSaved: isDraftSaved,
-                sudahBayarDiLokasiLain,
-                infoCicilanLain,
-              },
-            }));
-
-            // Inisialisasi auto-centang sisa piutang di Fase 3 jika belum pernah diset secara manual
-            const autoCheckSisaPiutang = shouldAutoCheckSisaPiutang({
-              piutangInfo: detail?.piutang || null,
-              bayarMingguIni,
-              nominalCicilan: effectiveNominalCicilan,
-              sudahBayarDiLokasiLain,
-            });
-            setShowSisaPiutangMap((prev) => {
-              if (prev[row.gajiId] !== undefined) return prev;
-              return { ...prev, [row.gajiId]: autoCheckSisaPiutang };
-            });
-
-            // Jika data bonus/potongan sudah pernah disimpan sebelumnya, otomatis tandai Selesai
-            if (isDraftSaved) {
-              setDoneBySalaryId((prev) => ({ ...prev, [row.gajiId]: true }));
-            }
-          } catch (e) {
-            console.error("Error prefetching detail for gajiId", row.gajiId, e);
+        Array.from({ length: workerCount }, async () => {
+          while (queue.length > 0) {
+            const row = queue.shift();
+            if (!row) break;
+            await loadBonusPotonganDetail(row);
           }
         })
       );
@@ -1159,121 +1046,177 @@ export function NonStaffSalaryWorkflow() {
     }
   }
 
+  function loadBonusPotonganDetail(row: SnapshotRow, force = false): Promise<void> {
+    if (!force) {
+      const existingPromise = inFlightDetailRef.current.get(row.gajiId);
+      if (existingPromise) return existingPromise;
+      if (detailStatusBySalaryId[row.gajiId] === "loaded" && inputsBySalaryId[row.gajiId]) {
+        return Promise.resolve();
+      }
+    }
+
+    setDetailStatusBySalaryId((prev) => ({ ...prev, [row.gajiId]: "loading" }));
+    setDetailErrorBySalaryId((prev) => {
+      if (!prev[row.gajiId]) return prev;
+      const next = { ...prev };
+      delete next[row.gajiId];
+      return next;
+    });
+
+    const promise = (async () => {
+      try {
+        const detail = await salaryAPI.getBonusPotonganDetail(row.gajiId, {
+          scopeGajiIds: row.gajiIds && row.gajiIds.length > 0 ? row.gajiIds : [row.gajiId],
+          periodeAwal: startDate,
+          periodeAkhir: endDate,
+          lokasi: company || row.lokasiSlip || undefined,
+        });
+
+        if (Array.isArray(detail?.duplicateBonusPotonganRows) && detail.duplicateBonusPotonganRows.length > 1) {
+          setDuplicateBonusPotonganWarnings((prev) => [
+            ...prev.filter((w) => w.karyawanId !== row.karyawanId),
+            {
+              gajiId: row.gajiId,
+              karyawanId: row.karyawanId,
+              nama: row.nama,
+              rows: detail.duplicateBonusPotonganRows,
+            },
+          ]);
+        }
+        if (
+          detail?.overlappingDraftWarning &&
+          Array.isArray(detail.overlappingDraftWarning.periods) &&
+          detail.overlappingDraftWarning.periods.length > 0
+        ) {
+          setOverlappingDraftWarnings((prev) => [
+            ...prev.filter((w) => w.karyawanId !== row.karyawanId),
+            {
+              karyawanId: row.karyawanId,
+              nama: row.nama,
+              periods: detail.overlappingDraftWarning.periods,
+            },
+          ]);
+        }
+
+        const isDraftSaved = Boolean(detail?.isDraftSaved || detail?.isBonusSaved);
+
+        const bonusFromApi: SalaryItem[] = Array.isArray(detail?.bonusItems)
+          ? detail.bonusItems.map((item: any) => ({
+              id: item.id ? String(item.id) : undefined,
+              judul: String(item.judul || ""),
+              nominal: toNumber(item.nominal),
+            }))
+          : [];
+        const normalizedBonus = isDraftSaved
+          ? bonusFromApi
+          : (bonusFromApi.length > 0 ? bonusFromApi : buildDefaultInputState().bonusItems);
+
+        const potonganFromApi: SalaryItem[] = Array.isArray(detail?.potonganItems)
+          ? detail.potonganItems.map((item: any) => ({
+              id: item.id ? String(item.id) : undefined,
+              judul: String(item.judul || ""),
+              nominal: toNumber(item.nominal),
+              isDefault: Boolean(item.isDefault),
+            }))
+          : [];
+
+        const normalizedPotongan = isDraftSaved
+          ? potonganFromApi
+          : (() => {
+              const result = [...DEFAULT_POTONGAN.map((item) => ({ ...item }))];
+              for (const potongan of potonganFromApi) {
+                const targetIndex = result.findIndex(
+                  (base) => base.judul.toLowerCase() === potongan.judul.toLowerCase()
+                );
+                if (targetIndex >= 0) {
+                  result[targetIndex] = {
+                    ...result[targetIndex],
+                    id: potongan.id,
+                    nominal: potongan.nominal,
+                    isDefault: true,
+                  };
+                } else {
+                  result.push({ ...potongan, isDefault: false });
+                }
+              }
+              return result;
+            })();
+
+        const pakaiUangPribadi = Boolean(detail?.pakaiUangPribadi || detail?.piutangPlan?.pakaiUangPribadi);
+        const sudahBayarDiLokasiLain = Boolean(detail?.sudahBayarDiLokasiLain);
+        const defaultBayarMingguIni = sudahBayarDiLokasiLain ? false : true;
+        const bayarMingguIni = detail?.piutangPlan?.bayarMingguIni ?? defaultBayarMingguIni;
+        const infoCicilanLain = detail?.infoCicilanLain || null;
+
+        const effectiveNominalCicilan =
+          detail?.cicilanNominal != null
+            ? Number(detail.cicilanNominal)
+            : detail?.piutangPlan?.nominalCicilan != null
+              ? Number(detail.piutangPlan.nominalCicilan)
+              : detail?.piutang?.jumlahCicilan != null
+                ? Number(detail.piutang.jumlahCicilan)
+                : null;
+
+        setInputsBySalaryId((prev) => ({
+          ...prev,
+          [row.gajiId]: {
+            bonusItems: normalizedBonus,
+            potonganItems: normalizedPotongan,
+            sisaPiutang: detail?.sisaPiutang !== undefined ? detail.sisaPiutang : null,
+            bayarMingguIni,
+            nominalCicilan: effectiveNominalCicilan,
+            pakaiUangPribadi,
+            piutangInfo: detail?.piutang || null,
+            piutangKonflik: Boolean(detail?.piutangKonflik),
+            piutangAktifCount: Number(detail?.piutangAktifCount || 0),
+            isDraftSaved,
+            isBonusSaved: isDraftSaved,
+            sudahBayarDiLokasiLain,
+            infoCicilanLain,
+          },
+        }));
+        setDetailStatusBySalaryId((prev) => ({ ...prev, [row.gajiId]: "loaded" }));
+
+        const autoCheckSisaPiutang = shouldAutoCheckSisaPiutang({
+          piutangInfo: detail?.piutang || null,
+          bayarMingguIni,
+          nominalCicilan: effectiveNominalCicilan,
+          sudahBayarDiLokasiLain,
+        });
+        setShowSisaPiutangMap((prev) => {
+          if (prev[row.gajiId] !== undefined) return prev;
+          return { ...prev, [row.gajiId]: autoCheckSisaPiutang };
+        });
+
+        if (isDraftSaved) {
+          setDoneBySalaryId((prev) => ({ ...prev, [row.gajiId]: true }));
+        }
+      } catch (detailErr) {
+        console.error("Error loading bonus-potongan detail for gajiId", row.gajiId, detailErr);
+        const errMsg =
+          detailErr instanceof Error
+            ? detailErr.message
+            : "Gagal memuat data potongan & piutang karyawan.";
+        setDetailStatusBySalaryId((prev) => ({ ...prev, [row.gajiId]: "error" }));
+        setDetailErrorBySalaryId((prev) => ({ ...prev, [row.gajiId]: errMsg }));
+      } finally {
+        inFlightDetailRef.current.delete(row.gajiId);
+      }
+    })();
+
+    inFlightDetailRef.current.set(row.gajiId, promise);
+    return promise;
+  }
+
   async function openInputDialog(row: SnapshotRow) {
     setSelectedSalaryId(row.gajiId);
     setDialogOpen(true);
 
-    if (inputsBySalaryId[row.gajiId]) {
+    if (detailStatusBySalaryId[row.gajiId] === "loaded" && inputsBySalaryId[row.gajiId]) {
       return;
     }
 
-    try {
-      const detail = await salaryAPI.getBonusPotonganDetail(row.gajiId, {
-        scopeGajiIds: row.gajiIds && row.gajiIds.length > 0 ? row.gajiIds : [row.gajiId],
-        periodeAwal: startDate,
-        periodeAkhir: endDate,
-        lokasi: company || row.lokasiSlip || undefined,
-      });
-      const isDraftSaved = Boolean(detail?.isDraftSaved || detail?.isBonusSaved);
-
-      const bonusFromApi: SalaryItem[] = Array.isArray(detail?.bonusItems)
-        ? detail.bonusItems.map((item: any) => ({
-            id: item.id ? String(item.id) : undefined,
-            judul: String(item.judul || ""),
-            nominal: toNumber(item.nominal),
-          }))
-        : [];
-      const normalizedBonus = isDraftSaved
-        ? bonusFromApi
-        : (bonusFromApi.length > 0 ? bonusFromApi : buildDefaultInputState().bonusItems);
-
-      const potonganFromApi: SalaryItem[] = Array.isArray(detail?.potonganItems)
-        ? detail.potonganItems.map((item: any) => ({
-            id: item.id ? String(item.id) : undefined,
-            judul: String(item.judul || ""),
-            nominal: toNumber(item.nominal),
-            isDefault: Boolean(item.isDefault),
-          }))
-        : [];
-
-      const normalizedPotongan = isDraftSaved
-        ? potonganFromApi
-        : (() => {
-            const result = [...DEFAULT_POTONGAN.map((item) => ({ ...item }))];
-            for (const potongan of potonganFromApi) {
-              const targetIndex = result.findIndex(
-                (base) => base.judul.toLowerCase() === potongan.judul.toLowerCase()
-              );
-              if (targetIndex >= 0) {
-                result[targetIndex] = {
-                  ...result[targetIndex],
-                  id: potongan.id,
-                  nominal: potongan.nominal,
-                  isDefault: true,
-                };
-              } else {
-                result.push({ ...potongan, isDefault: false });
-              }
-            }
-            return result;
-          })();
-
-      const pakaiUangPribadi = Boolean(detail?.pakaiUangPribadi || detail?.piutangPlan?.pakaiUangPribadi);
-      const sudahBayarDiLokasiLain = Boolean(detail?.sudahBayarDiLokasiLain);
-      const defaultBayarMingguIni = sudahBayarDiLokasiLain ? false : true;
-      const bayarMingguIni = detail?.piutangPlan?.bayarMingguIni ?? defaultBayarMingguIni;
-      const infoCicilanLain = detail?.infoCicilanLain || null;
-
-      const effectiveNominalCicilan =
-        detail?.cicilanNominal != null
-          ? Number(detail.cicilanNominal)
-          : detail?.piutangPlan?.nominalCicilan != null
-            ? Number(detail.piutangPlan.nominalCicilan)
-            : detail?.piutang?.jumlahCicilan != null
-              ? Number(detail.piutang.jumlahCicilan)
-              : null;
-
-      setInputsBySalaryId((prev) => ({
-        ...prev,
-        [row.gajiId]: {
-          bonusItems: normalizedBonus,
-          potonganItems: normalizedPotongan,
-          sisaPiutang: detail?.sisaPiutang !== undefined ? detail.sisaPiutang : null,
-          bayarMingguIni,
-          nominalCicilan: effectiveNominalCicilan,
-          pakaiUangPribadi,
-          piutangInfo: detail?.piutang || null,
-          piutangKonflik: Boolean(detail?.piutangKonflik),
-          piutangAktifCount: Number(detail?.piutangAktifCount || 0),
-          isDraftSaved,
-          isBonusSaved: isDraftSaved,
-          sudahBayarDiLokasiLain,
-          infoCicilanLain,
-        },
-      }));
-
-      // Inisialisasi auto-centang sisa piutang di Fase 3 jika belum pernah diset secara manual
-      const autoCheckSisaPiutang = shouldAutoCheckSisaPiutang({
-        piutangInfo: detail?.piutang || null,
-        bayarMingguIni,
-        nominalCicilan: effectiveNominalCicilan,
-        sudahBayarDiLokasiLain,
-      });
-      setShowSisaPiutangMap((prev) => {
-        if (prev[row.gajiId] !== undefined) return prev;
-        return { ...prev, [row.gajiId]: autoCheckSisaPiutang };
-      });
-
-      if (isDraftSaved) {
-        setDoneBySalaryId((prev) => ({ ...prev, [row.gajiId]: true }));
-      }
-    } catch (detailErr) {
-      console.error(detailErr);
-      setInputsBySalaryId((prev) => ({
-        ...prev,
-        [row.gajiId]: buildDefaultInputState(),
-      }));
-    }
+    await loadBonusPotonganDetail(row, detailStatusBySalaryId[row.gajiId] === "error");
   }
 
   function updateItem(
@@ -1949,6 +1892,13 @@ export function NonStaffSalaryWorkflow() {
         startDate={startDate}
         endDate={endDate}
         inputsBySalaryId={inputsBySalaryId}
+        detailStatus={selectedSnapshot ? detailStatusBySalaryId[selectedSnapshot.gajiId] || "idle" : "idle"}
+        detailError={selectedSnapshot ? detailErrorBySalaryId[selectedSnapshot.gajiId] || "" : ""}
+        onRetryLoadDetail={() => {
+          if (selectedSnapshot) {
+            void loadBonusPotonganDetail(selectedSnapshot, true);
+          }
+        }}
         canEditSalary={canEditSalary}
         submitting={submitting}
         saveInputSalary={saveInputSalary}

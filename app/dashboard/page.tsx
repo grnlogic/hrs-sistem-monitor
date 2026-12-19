@@ -2,13 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  employeeAPI,
-  attendanceAPI,
-  leaveAPI,
-  getAllViolations,
-  getAllSalaries,
-} from "@/lib/api";
+import { getDashboardSummary } from "@/lib/api";
 import {
   BentoGrid,
   BentoTile,
@@ -84,79 +78,23 @@ export default function DashboardPage() {
     try {
       setLoading(true);
       setError("");
-      const [emps, atts, sals, lvs, viols] = await Promise.all([
-        employeeAPI.getAll().catch(() => []),
-        attendanceAPI.getAll().catch(() => []),
-        getAllSalaries().catch(() => []),
-        leaveAPI.getAll().catch(() => []),
-        getAllViolations().catch(() => []),
-      ]);
+      const summary = await getDashboardSummary();
 
-      setEmployees(emps || []);
-      setRecentEmployees((emps || []).slice(0, 5));
-      setRecentLeaves((lvs || []).slice(0, 4));
+      setEmployees(summary?.recentEmployees || []);
+      setRecentEmployees(summary?.recentEmployees || []);
+      setRecentLeaves(summary?.recentLeaves || []);
+      setRecentAttendance(summary?.recentAttendance || []);
 
-      const sortedAttendance = (atts || [])
-        .slice()
-        .sort((a: any, b: any) => {
-          const da = new Date(a.tanggal || a.date || a.createdAt || 0).getTime();
-          const db = new Date(b.tanggal || b.date || b.createdAt || 0).getTime();
-          return db - da;
-        });
-      setRecentAttendance(sortedAttendance.slice(0, 6));
-
-      const present = (atts || []).filter((a: any) =>
-        isStatus(a.status, "Hadir", "Present", "HADIR", "LEMBUR")
-      ).length;
-      const late = (atts || []).filter((a: any) =>
-        isStatus(a.status, "Terlambat", "Late", "TERLAMBAT")
-      ).length;
-      const absent = (atts || []).filter((a: any) =>
-        isStatus(
-          a.status,
-          "Sakit",
-          "Alpha",
-          "Cuti",
-          "Absent",
-          "SAKIT",
-          "ALPA",
-          "CUTI",
-          "TIDAK HADIR",
-          "TIDAK_HADIR",
-          "OFF",
-          "IZIN"
-        )
-      ).length;
-
-      const now = new Date();
-      const monthPayroll = (sals || [])
-        .filter((s: any) => {
-          const d = new Date(s.periodeAkhir || s.tanggalGaji || s.createdAt);
-          return (
-            !isNaN(d.getTime()) &&
-            d.getMonth() === now.getMonth() &&
-            d.getFullYear() === now.getFullYear()
-          );
-        })
-        .reduce((t: number, s: any) => t + (Number(s.totalGaji) || Number(s.totalGajiBersih) || 0), 0);
-
-      const unpaid = (sals || []).filter(
-        (s: any) => (s.statusPembayaran || "").toLowerCase() !== "dibayar"
-      ).length;
-
-      const pending = (lvs || []).filter(
-        (l: any) => (l.status || "").toLowerCase() === "pending"
-      ).length;
-
+      const s = summary?.stats || {};
       setStats({
-        totalEmployees: (emps || []).length,
-        todayPresent: present,
-        todayLate: late,
-        todayAbsent: absent,
-        pendingLeaves: pending,
-        totalViolations: (viols || []).length,
-        monthlyPayroll: monthPayroll,
-        unpaidSalaries: unpaid,
+        totalEmployees: Number(s.totalEmployees || 0),
+        todayPresent: Number(s.todayPresent || 0),
+        todayLate: Number(s.todayLate || 0),
+        todayAbsent: Number(s.todayAbsent || 0),
+        pendingLeaves: Number(s.pendingLeaves || 0),
+        totalViolations: Number(s.totalViolations || 0),
+        monthlyPayroll: Number(s.monthlyPayroll || 0),
+        unpaidSalaries: Number(s.unpaidSalaries || 0),
       });
     } catch (err: any) {
       setError(err.message || "Gagal memuat data");
@@ -169,7 +107,8 @@ export default function DashboardPage() {
     loadData();
   }, [loadData]);
 
-  const empName = (id: any) => {
+  const empName = (id: any, directName?: string | null) => {
+    if (directName) return directName;
     const e = employees.find((emp) => String(emp.id) === String(id));
     return e?.namaLengkap || e?.name || "-";
   };
@@ -188,7 +127,7 @@ export default function DashboardPage() {
   const flaggedSummary = flaggedAttendance
     .slice(0, 3)
     .map((a: any) => {
-      const name = empName(a.karyawanId || a.karyawan?.id);
+      const name = empName(a.karyawanId || a.karyawan?.id, a.karyawan?.namaLengkap);
       const label = formatAttendanceStatusLabel(a.status).toLowerCase();
       const dt = new Date(a.tanggal || a.date || a.createdAt).toLocaleDateString("id-ID");
       return `${name} (${label}, ${dt})`;
@@ -300,7 +239,7 @@ export default function DashboardPage() {
                   return (
                     <tr key={a.id} className={rowFlagClass}>
                       <td className="cap strong">
-                        {(empName(a.karyawanId || a.karyawan?.id) || "-").toLowerCase()}
+                        {(empName(a.karyawanId || a.karyawan?.id, a.karyawan?.namaLengkap) || "-").toLowerCase()}
                       </td>
                       <td className="dim">
                         {new Date(a.tanggal || a.date || a.createdAt).toLocaleDateString("id-ID")}
@@ -364,7 +303,7 @@ export default function DashboardPage() {
               {recentLeaves.map((c: any) => (
                 <li key={c.id}>
                   <span className="cap">
-                    {(empName(c.karyawanId || c.karyawan?.id) || "-").toLowerCase()}
+                    {(empName(c.karyawanId || c.karyawan?.id, c.karyawan?.namaLengkap) || "-").toLowerCase()}
                   </span>
                   <span className="dim">
                     {c.jenisCuti || c.type || "-"} · {c.status || "-"}

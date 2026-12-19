@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { CompanySwitcher } from "@/components/layout/company-switcher";
 import type { CompanyFilter } from "@/lib/api/core";
@@ -122,10 +122,23 @@ export default function AttendancePage() {
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState("");
   const [pdfFileName, setPdfFileName] = useState("");
 
+  const loadedScopeRef = useRef<{ company: CompanyFilter; start: string; end: string } | null>(null);
+
   useEffect(() => {
-    fetchData();
+    if (!startDate || !endDate || endDate < startDate) return;
+    const reqStart = startDate < todayString ? startDate : todayString;
+    const reqEnd = endDate > todayString ? endDate : todayString;
+    const loaded = loadedScopeRef.current;
+    const alreadyCovered =
+      loaded &&
+      loaded.company === company &&
+      reqStart >= loaded.start &&
+      reqEnd <= loaded.end;
+    if (!alreadyCovered) {
+      fetchData(false, reqStart, reqEnd);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [company]);
+  }, [company, startDate, endDate]);
 
   useEffect(() => {
     filterData();
@@ -139,20 +152,26 @@ export default function AttendancePage() {
     };
   }, [pdfPreviewUrl]);
 
-  const fetchData = async () => {
+  const fetchData = async (force = true, overrideStart?: string, overrideEnd?: string) => {
+    const fetchStart = overrideStart || (startDate < todayString ? startDate : todayString);
+    const fetchEnd = overrideEnd || (endDate > todayString ? endDate : todayString);
     try {
       setIsLoading(true);
-      // Fetch employees and attendance in parallel (single request each)
+      const loaded = loadedScopeRef.current;
+      const needEmployees = force || !loaded || loaded.company !== company || employees.length === 0;
       const [employeesResponse, allAttendance] = await Promise.all([
-        employeeAPI.getAll(company),
-        attendanceAPI.getAll(company),
+        needEmployees ? employeeAPI.getAll(company) : Promise.resolve(null),
+        attendanceAPI.getAll(company, fetchStart, fetchEnd),
       ]);
-      const mappedEmployees = employeesResponse.map((emp: any) => ({
-        ...emp,
-        namaLengkap: emp.namaLengkap || emp.name || "",
-        nik: emp.nik || emp.nip || "",
-      }));
-      setEmployees(mappedEmployees);
+      if (employeesResponse) {
+        const mappedEmployees = employeesResponse.map((emp: any) => ({
+          ...emp,
+          namaLengkap: emp.namaLengkap || emp.name || "",
+          nik: emp.nik || emp.nip || "",
+        }));
+        setEmployees(mappedEmployees);
+      }
+      loadedScopeRef.current = { company, start: fetchStart, end: fetchEnd };
       setAttendanceData(
         allAttendance.map((a: any) => ({
           id: a.id,
@@ -677,7 +696,7 @@ export default function AttendancePage() {
 
       {error && (
         <div className="mb-3.5">
-          <ErrorBanner message={error} onRetry={fetchData} />
+          <ErrorBanner message={error} onRetry={() => fetchData(true)} />
         </div>
       )}
 

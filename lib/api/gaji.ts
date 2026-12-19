@@ -444,6 +444,10 @@ export const salarySlipEditorAPI = {
 }
 
 // Standalone salary functions
+export const getDashboardSummary = async (company: CompanyFilter = "") => {
+  return apiRequest("/dashboard/summary", {}, company)
+}
+
 export const getAllSalaries = async () => {
   return apiRequest("/gaji/rekap-all")
 }

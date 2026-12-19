@@ -152,6 +152,7 @@
 /* ===== HRD MOCKUP DESIGN SYSTEM CLASSES ===== */
 
 .hrd-shell {
+  min-height: 100vh;
   min-height: 100svh;
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);
@@ -164,6 +165,7 @@
 .hrd-side {
   position: sticky;
   top: 0;
+  height: 100vh;
   height: 100svh;
   overflow: auto;
   background: var(--surface);
@@ -1009,6 +1011,7 @@
 }
 
 .hrd-login {
+  min-height: 100vh;
   min-height: 100svh;
   display: grid;
   place-items: center;

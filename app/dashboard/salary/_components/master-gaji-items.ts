@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 import { salaryAPI } from "@/lib/api/gaji";
 import {
@@ -51,6 +51,7 @@ export function useMasterGajiItems() {
   const [bonusOptions, setBonusOptions] = useState<MasterItemOption[]>([]);
   const [potonganOptions, setPotonganOptions] = useState<MasterItemOption[]>([]);
   const [loading, setLoading] = useState(false);
+  const loadedRef = useRef(false);
 
   const fetchList = useCallback(async (type: MasterItemType) => {
     try {
@@ -75,7 +76,8 @@ export function useMasterGajiItems() {
     [fetchList]
   );
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (force = false) => {
+    if (!force && loadedRef.current) return;
     setLoading(true);
     try {
       const [bonus, potongan] = await Promise.all([
@@ -84,10 +86,13 @@ export function useMasterGajiItems() {
       ]);
       setBonusOptions(bonus.map(toOption));
       setPotonganOptions(potongan.map(toOption));
+      loadedRef.current = true;
     } finally {
       setLoading(false);
     }
   }, [seedIfEmpty]);
+
+  const refresh = useCallback(() => load(true), [load]);
 
   /** Daftarkan nama ke MasterItemGaji bila belum ada; non-fatal bila gagal. */
   const ensureItemSaved = useCallback(
@@ -119,7 +124,7 @@ export function useMasterGajiItems() {
     potonganOptions,
     loading,
     load,
-    refresh: load,
+    refresh,
     ensureItemSaved,
   };
 }

@@ -2,9 +2,15 @@ import { apiRequest, type CompanyFilter } from "./core"
 import type { LokasiCode } from "./types"
 
 export const attendanceAPI = {
-  getAll: async (company: CompanyFilter = "") => {
+  getAll: async (company: CompanyFilter = "", start?: string, end?: string) => {
     try {
-      const allAttendanceData = await apiRequest("/absensi", {}, company)
+      const params = new URLSearchParams()
+      if (start && end) {
+        params.append("start", start)
+        params.append("end", end)
+      }
+      const query = params.toString()
+      const allAttendanceData = await apiRequest(`/absensi${query ? `?${query}` : ""}`, {}, company)
       
       return (allAttendanceData || []).map((attendance: any) => ({
         id: attendance.id,

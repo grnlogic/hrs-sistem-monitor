@@ -203,16 +203,6 @@ export default function EmployeesPage() {
     return getNamaPtByKode(lokasi);
   };
 
-  useEffect(() => {
-    if (employees.length > 0) {
-      employees.forEach((employee) => {
-        if (employee.avatar) {
-          loadAvatarWithAuth(employee.id.toString(), employee.avatar);
-        }
-      });
-    }
-  }, [employees]);
-
   const filterEmployees = () => {
     let filtered = employees;
 
@@ -541,6 +531,16 @@ export default function EmployeesPage() {
     const start = (safePage - 1) * PAGE_SIZE;
     return filteredEmployees.slice(start, start + PAGE_SIZE);
   }, [filteredEmployees, safePage]);
+
+  useEffect(() => {
+    paginatedEmployees.forEach((employee) => {
+      const empId = employee.id.toString();
+      if (employee.avatar && !avatarUrls[empId]) {
+        loadAvatarWithAuth(empId, employee.avatar);
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paginatedEmployees]);
 
   const startIdx = filteredEmployees.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
   const endIdx = Math.min(safePage * PAGE_SIZE, filteredEmployees.length);

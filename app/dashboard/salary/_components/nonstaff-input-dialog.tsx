@@ -35,6 +35,9 @@ type NonStaffInputDialogProps = {
   startDate: string;
   endDate: string;
   inputsBySalaryId: Record<string, InputState>;
+  detailStatus?: "idle" | "loading" | "loaded" | "error";
+  detailError?: string;
+  onRetryLoadDetail?: () => void;
   canEditSalary: boolean;
   submitting: boolean;
   saveInputSalary: (salaryId: string, finalState: InputState) => void;
@@ -60,30 +63,38 @@ export function NonStaffInputDialog(props: NonStaffInputDialogProps) {
     startDate,
     endDate,
     inputsBySalaryId,
+    detailStatus = "idle",
+    detailError = "",
+    onRetryLoadDetail,
     canEditSalary,
     submitting,
     saveInputSalary,
   } = props;
 
-  const { bonusOptions, potonganOptions, load, ensureItemSaved } = useMasterGajiItems();
+  const { bonusOptions, potonganOptions, load, refresh, ensureItemSaved } = useMasterGajiItems();
 
   // Local draft state — isolates edits so changes only persist when user clicks "Simpan Perubahan"
   const [draftState, setDraftState] = React.useState<InputState>(buildDefaultInputState());
   const [isDataFixOpen, setIsDataFixOpen] = React.useState(false);
-  const lastOpenedSalaryIdRef = React.useRef<string | null>(null);
+  const syncedKeyRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
-    if (!dialogOpen) {
-      lastOpenedSalaryIdRef.current = null;
+    if (!dialogOpen || !selectedSnapshot) {
+      syncedKeyRef.current = null;
       return;
     }
-    if (selectedSnapshot && lastOpenedSalaryIdRef.current !== selectedSnapshot.gajiId) {
-      lastOpenedSalaryIdRef.current = selectedSnapshot.gajiId;
-      const parentState = inputsBySalaryId[selectedSnapshot.gajiId] || buildDefaultInputState();
-      const draft: InputState = JSON.parse(JSON.stringify(parentState));
+
+    const parentState = inputsBySalaryId[selectedSnapshot.gajiId];
+    const isLoaded = detailStatus === "loaded" || (detailStatus === "idle" && Boolean(parentState));
+    const targetKey = `${selectedSnapshot.gajiId}:${isLoaded ? "loaded" : "pending"}`;
+
+    if (syncedKeyRef.current !== targetKey) {
+      syncedKeyRef.current = targetKey;
+      const sourceState = isLoaded && parentState ? parentState : buildDefaultInputState();
+      const draft: InputState = JSON.parse(JSON.stringify(sourceState));
       setDraftState(draft);
     }
-  }, [dialogOpen, selectedSnapshot]);
+  }, [dialogOpen, selectedSnapshot, detailStatus, inputsBySalaryId]);
 
   React.useEffect(() => {
     if (dialogOpen) {
@@ -416,6 +427,32 @@ export function NonStaffInputDialog(props: NonStaffInputDialogProps) {
 
             <div className="border border-[var(--line)] bg-[var(--surface)] p-4 space-y-3">
               <p className="text-[14px] font-medium text-[var(--ink)]">Potongan</p>
+              {detailStatus === "loading" ? (
+                <p className="text-[14px] text-[var(--ink2)]">
+                  Memuat rincian potongan dan piutang karyawan...
+                </p>
+              ) : detailStatus === "error" ? (
+                <div className="border-l-2 border-l-[var(--danger)] bg-[var(--sunken)] px-4 py-3 text-[14px] text-[var(--ink)] flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-medium text-[var(--danger)]">
+                      Gagal memuat data potongan &amp; piutang
+                    </p>
+                    <p className="mt-0.5 text-[var(--ink2)]">
+                      {detailError || "Koneksi ke server gagal. Klik Muat Ulang untuk mencoba lagi."}
+                    </p>
+                  </div>
+                  {onRetryLoadDetail ? (
+                    <button
+                      type="button"
+                      className="hrd-btn sm"
+                      onClick={onRetryLoadDetail}
+                    >
+                      Muat Ulang
+                    </button>
+                  ) : null}
+                </div>
+              ) : (
+              <>
               <div className="hrd-tbl">
                 <table>
                   <thead>
@@ -530,6 +567,8 @@ export function NonStaffInputDialog(props: NonStaffInputDialogProps) {
                   Tambah Potongan
                 </button>
               </div>
+              </>
+              )}
               {bayarMingguIni && pakaiUangPribadi && nominalCicilanEfektif > 0 && (
                 <div className="border-l-2 border-l-[var(--ok)] bg-[var(--sunken)] px-4 py-3 text-[14px] text-[var(--ink)]">
                   <p className="font-medium">Cicilan Piutang Dibayar Tunai</p>
@@ -561,7 +600,31 @@ export function NonStaffInputDialog(props: NonStaffInputDialogProps) {
                   </p>
                 </div>
               )}
-              {piutangInfo ? (
+              {detailStatus === "loading" ? (
+                <p className="text-[14px] text-[var(--ink2)]">
+                  Memuat informasi piutang &amp; pinjaman...
+                </p>
+              ) : detailStatus === "error" ? (
+                <div className="border-l-2 border-l-[var(--danger)] bg-[var(--sunken)] px-4 py-3 text-[14px] text-[var(--ink)] flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-medium text-[var(--danger)]">
+                      Data piutang tidak dapat dimuat
+                    </p>
+                    <p className="mt-0.5 text-[var(--ink2)]">
+                      {detailError || "Terjadi kesalahan saat mengambil data piutang dari server."}
+                    </p>
+                  </div>
+                  {onRetryLoadDetail ? (
+                    <button
+                      type="button"
+                      className="hrd-btn sm"
+                      onClick={onRetryLoadDetail}
+                    >
+                      Muat Ulang
+                    </button>
+                  ) : null}
+                </div>
+              ) : piutangInfo ? (
                 <div className="space-y-3">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div className="border border-[var(--line)] bg-[var(--sunken)] p-3">
@@ -731,6 +794,7 @@ export function NonStaffInputDialog(props: NonStaffInputDialogProps) {
                     inputMode="numeric"
                     disabled={!canEditSalary}
                     placeholder={calcLive.gajiBersihSebelumBulat.toString()}
+                    className="placeholder:text-[var(--ink)]"
                     value={
                       draftState.manualGajiBersih != null
                         ? draftState.manualGajiBersih.toLocaleString("id-ID")
@@ -751,7 +815,7 @@ export function NonStaffInputDialog(props: NonStaffInputDialogProps) {
                       }
                     }}
                   />
-                  <span className="hrd-hint">
+                  <span className="hrd-hint text-[var(--ink)]">
                     Gaji sebelum pembulatan:{" "}
                     {formatCurrency(calcLive.gajiBersihSebelumBulat)}
                   </span>
@@ -796,22 +860,22 @@ export function NonStaffInputDialog(props: NonStaffInputDialogProps) {
               </div>
             </div>
 
-            <div className="border border-[var(--line)] bg-[var(--sunken)] p-4 text-[14px]">
+            <div className="border border-[var(--line)] bg-[var(--sunken)] p-4 text-[14px] text-[var(--ink)]">
               <p className="font-medium text-[var(--ink)]">Preview Slip Live</p>
               <div className="mt-2 space-y-1.5 tabular-nums">
                 <div className="flex justify-between">
-                  <span className="text-[var(--ink2)]">Gaji Pokok</span>
-                  <span>{formatCurrency(selectedSnapshot.gajiPokok)}</span>
+                  <span className="text-[var(--ink)]">Gaji Pokok</span>
+                  <span className="font-medium text-[var(--ink)]">{formatCurrency(selectedSnapshot.gajiPokok)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--ink2)]">Total Bonus</span>
-                  <span className="text-[var(--ok)]">
+                  <span className="text-[var(--ink)]">Total Bonus</span>
+                  <span className="font-medium text-[var(--ok)]">
                     {formatCurrency(calcLive.totalBonus)}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-[var(--ink2)]">Total Potongan</span>
-                  <span className="text-[var(--danger)]">
+                  <span className="text-[var(--ink)]">Total Potongan</span>
+                  <span className="font-medium text-[var(--danger)]">
                     {formatCurrency(calcLive.totalPotongan)}
                   </span>
                 </div>
@@ -822,9 +886,9 @@ export function NonStaffInputDialog(props: NonStaffInputDialogProps) {
                 {liveSisaPiutang !== undefined &&
                   liveSisaPiutang !== null &&
                   liveSisaPiutang >= 0 && (
-                    <div className="flex justify-between border-t border-[var(--line)] pt-2 text-[var(--ink2)]">
+                    <div className="flex justify-between border-t border-[var(--line)] pt-2 text-[var(--ink)]">
                       <span>Sisa Piutang</span>
-                      <span>{formatCurrency(liveSisaPiutang)}</span>
+                      <span className="font-medium">{formatCurrency(liveSisaPiutang)}</span>
                     </div>
                   )}
               </div>
@@ -843,7 +907,7 @@ export function NonStaffInputDialog(props: NonStaffInputDialogProps) {
           <Button
             type="button"
             onClick={handleSave}
-            disabled={submitting || !canEditSalary}
+            disabled={submitting || !canEditSalary || detailStatus === "loading" || detailStatus === "error"}
           >
             {submitting ? "Menyimpan..." : "Simpan Perubahan"}
           </Button>
@@ -852,7 +916,7 @@ export function NonStaffInputDialog(props: NonStaffInputDialogProps) {
         <NonStaffMasterDataFixDialog
           isOpen={isDataFixOpen}
           onClose={() => setIsDataFixOpen(false)}
-          onDataUpdated={() => load()}
+          onDataUpdated={() => refresh()}
         />
       </DialogContent>
     </Dialog>
