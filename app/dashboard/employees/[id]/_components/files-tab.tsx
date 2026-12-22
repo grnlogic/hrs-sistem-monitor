@@ -11,6 +11,11 @@ import {
   TagList,
 } from "@/components/ui/hrd";
 import { employeeAPI } from "@/lib/api";
+import {
+  compressImageFile,
+  formatFileSizeLabel,
+  isCompressibleImageFile,
+} from "@/lib/image-compress";
 
 const KATEGORI_DOKUMEN_OPTIONS = [
   { value: "KTP", label: "KTP" },
@@ -33,6 +38,7 @@ const ALLOWED_MIME = new Set([
   "image/png",
 ]);
 const MAX_DOKUMEN_SIZE = 10 * 1024 * 1024;
+const MAX_PRECOMPRESS_IMAGE_SIZE = 25 * 1024 * 1024;
 
 interface FilesTabProps {
   employeeId: string;
@@ -60,6 +66,7 @@ export function FilesTab({
   const [catatan, setCatatan] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadStage, setUploadStage] = useState<string>("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [formError, setFormError] = useState("");
   const [formSuccess, setFormSuccess] = useState("");
@@ -122,8 +129,16 @@ export function FilesTab({
       return;
     }
 
-    if (file.size > MAX_DOKUMEN_SIZE) {
-      setFormError("Ukuran file maksimal 10MB.");
+    const maxAllowedBeforeProcess = isCompressibleImageFile(file)
+      ? MAX_PRECOMPRESS_IMAGE_SIZE
+      : MAX_DOKUMEN_SIZE;
+
+    if (file.size > maxAllowedBeforeProcess) {
+      setFormError(
+        isCompressibleImageFile(file)
+          ? "Ukuran gambar awal maksimal 25MB."
+          : "Ukuran file PDF maksimal 10MB."
+      );
       setSelectedFile(null);
       e.target.value = "";
       return;
@@ -149,18 +164,45 @@ export function FilesTab({
 
     try {
       setUploading(true);
+      let fileToUpload = selectedFile;
+      let compressNote = "";
+
+      if (isCompressibleImageFile(selectedFile)) {
+        setUploadStage("Mengompres gambar...");
+        const result = await compressImageFile(selectedFile, {
+          maxDimension: 1600,
+          maxSizeBytes: 900 * 1024,
+          minCompressThresholdBytes: 350 * 1024,
+        });
+        fileToUpload = result.file;
+        if (result.compressed) {
+          compressNote = ` (dikompres dari ${formatFileSizeLabel(result.originalSize)} ke ${formatFileSizeLabel(result.finalSize)})`;
+        }
+      }
+
+      if (fileToUpload.size > MAX_DOKUMEN_SIZE) {
+        setFormError("Ukuran file setelah diproses masih melebihi 10MB.");
+        return;
+      }
+
+      setUploadStage("Mengunggah 0%...");
       await employeeAPI.uploadDokumen(employeeId, {
-        file: selectedFile,
+        file: fileToUpload,
         kategori,
         judul: judul.trim() || undefined,
         catatan: catatan.trim() || undefined,
+        onProgress: (pct) => {
+          setUploadStage(
+            pct >= 100 ? "Menyimpan di server..." : `Mengunggah ${pct}%...`
+          );
+        },
       });
 
       setJudul("");
       setCatatan("");
       setSelectedFile(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
-      setFormSuccess("Dokumen kelengkapan berhasil diunggah.");
+      setFormSuccess(`Dokumen kelengkapan berhasil diunggah${compressNote}.`);
       await onRefreshFiles();
     } catch (err) {
       setFormError(
@@ -168,6 +210,7 @@ export function FilesTab({
       );
     } finally {
       setUploading(false);
+      setUploadStage("");
     }
   };
 
@@ -200,7 +243,7 @@ export function FilesTab({
         <BentoTile
           span={12}
           title="Persiapkan dokumen"
-          subtitle="Unggah dokumen kelengkapan karyawan (PDF, JPG, PNG · maks 10MB)"
+          subtitle="Unggah dokumen kelengkapan karyawan (PDF maks 10MB · gambar JPG/PNG otomatis dikompres)"
         >
           <form onSubmit={handleUploadSubmit} className="grid gap-3.5">
             <div className="hrd-form cols4 items-end">
@@ -285,12 +328,16 @@ export function FilesTab({
                 className="hrd-btn primary"
                 disabled={uploading}
               >
-                {uploading ? "Mengunggah..." : "Upload dokumen"}
+                {uploading ? uploadStage || "Mengunggah..." : "Upload dokumen"}
               </button>
               {selectedFile && (
                 <span className="dim text-[13px]">
                   Dipilih: {selectedFile.name} (
-                  {(selectedFile.size / 1024).toFixed(1)} KB)
+                  {formatFileSizeLabel(selectedFile.size)}
+                  {isCompressibleImageFile(selectedFile) && selectedFile.size > 350 * 1024
+                    ? " · akan dikompres otomatis"
+                    : ""}
+                  )
                 </span>
               )}
             </div>

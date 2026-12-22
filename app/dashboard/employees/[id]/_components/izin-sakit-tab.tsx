@@ -1,31 +1,56 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { BentoGrid, BentoTile, StatTile } from "@/components/ui/hrd";
+import { getDefaultCurrentMonthRange } from "@/lib/staff-salary-utils";
+import { DateLocationFilterCard } from "./date-location-filter-card";
 import {
   formatIzinSakitTanggal,
   renderIzinSakitBadge,
   determineSubStatus,
+  getLokasiBadge,
+  formatDateRangeLabel,
+  filterAttendanceRowsByRangeAndLocation,
 } from "./utils";
 
 interface IzinSakitTabProps {
   izinSakitHistory: any[];
-  filteredIzinSakitHistory: any[];
   izinSakitFilter: "all" | "IZIN" | "SAKIT" | "ALPA" | "LIBUR";
   setIzinSakitFilter: (value: "all" | "IZIN" | "SAKIT" | "ALPA" | "LIBUR") => void;
+  lokasiDefault?: string;
 }
 
 export function IzinSakitTab({
   izinSakitHistory,
-  filteredIzinSakitHistory,
   izinSakitFilter,
   setIzinSakitFilter,
+  lokasiDefault = "PJP",
 }: IzinSakitTabProps) {
+  const defaultMonthRange = useMemo(() => getDefaultCurrentMonthRange(), []);
+  const [startDate, setStartDate] = useState<string>(defaultMonthRange.startDate);
+  const [endDate, setEndDate] = useState<string>(defaultMonthRange.endDate);
+  const [locationFilter, setLocationFilter] = useState<string>("ALL");
+
+  const rangeInvalid =
+    Boolean(startDate) && Boolean(endDate) && endDate < startDate;
+
+  const activeRangeLabel = formatDateRangeLabel(startDate, endDate);
+
+  const dateLocationFiltered = useMemo(() => {
+    if (rangeInvalid) return [];
+    return filterAttendanceRowsByRangeAndLocation(
+      izinSakitHistory,
+      startDate,
+      endDate,
+      locationFilter
+    );
+  }, [izinSakitHistory, startDate, endDate, locationFilter, rangeInvalid]);
+
   const stats = useMemo(() => {
     let izinCount = 0;
     let sakitCount = 0;
     let alpaCount = 0;
     let liburCount = 0;
 
-    izinSakitHistory.forEach((item) => {
+    dateLocationFiltered.forEach((item) => {
       const sub = determineSubStatus(item?.status, item?.keterangan || item?.notes);
       if (sub === "IZIN") izinCount++;
       else if (sub === "SAKIT") sakitCount++;
@@ -34,36 +59,63 @@ export function IzinSakitTab({
     });
 
     return { izinCount, sakitCount, alpaCount, liburCount };
-  }, [izinSakitHistory]);
+  }, [dateLocationFiltered]);
+
+  const filteredRows = useMemo(() => {
+    if (izinSakitFilter === "all") return dateLocationFiltered;
+    return dateLocationFiltered.filter((item) => {
+      const sub = determineSubStatus(item?.status, item?.keterangan || item?.notes);
+      return sub === izinSakitFilter;
+    });
+  }, [dateLocationFiltered, izinSakitFilter]);
 
   return (
     <BentoGrid>
-      <StatTile span={3} label="Total izin" value={stats.izinCount} note="Hari" />
+      <DateLocationFilterCard
+        title="Filter & akumulasi izin & sakit"
+        idPrefix="izin"
+        startDate={startDate}
+        setStartDate={setStartDate}
+        endDate={endDate}
+        setEndDate={setEndDate}
+        locationFilter={locationFilter}
+        setLocationFilter={setLocationFilter}
+        activeRangeLabel={activeRangeLabel}
+        rangeInvalid={rangeInvalid}
+      />
+
+      <StatTile
+        span={3}
+        label="Total izin"
+        value={`${stats.izinCount} hari`}
+        valueTone="warn"
+        note={activeRangeLabel}
+      />
       <StatTile
         span={3}
         label="Total sakit"
-        value={stats.sakitCount}
+        value={`${stats.sakitCount} hari`}
         valueTone="warn"
-        note="Hari"
+        note={activeRangeLabel}
       />
       <StatTile
         span={3}
         label="Total alpa"
-        value={stats.alpaCount}
+        value={`${stats.alpaCount} hari`}
         valueTone={stats.alpaCount > 0 ? "danger" : "default"}
-        note="Hari"
+        note={activeRangeLabel}
       />
       <StatTile
         span={3}
         label="Total libur/off"
-        value={stats.liburCount}
-        note="Hari"
+        value={`${stats.liburCount} hari`}
+        note={activeRangeLabel}
       />
 
       <BentoTile
         span={12}
         title="Riwayat izin, sakit, alpa & libur"
-        subtitle="Data riwayat izin, sakit, alpa, atau libur kerja karyawan"
+        subtitle={`Lokasi default: ${lokasiDefault} · ${filteredRows.length} baris pada rentang terpilih`}
       >
         <div className="hrd-bar mb-3.5">
           <div className="hrd-tabs" role="tablist">
@@ -95,23 +147,25 @@ export function IzinSakitTab({
               <tr>
                 <th>No</th>
                 <th>Tanggal</th>
+                <th>Lokasi kerja</th>
                 <th>Status</th>
                 <th>Keterangan</th>
                 <th>Lembur</th>
               </tr>
             </thead>
             <tbody>
-              {filteredIzinSakitHistory.length === 0 ? (
+              {filteredRows.length === 0 ? (
                 <tr className="empty-row">
-                  <td colSpan={5}>
-                    Tidak ada riwayat kehadiran dengan status terfilter.
+                  <td colSpan={6}>
+                    Tidak ada riwayat izin, sakit, alpa, atau libur pada rentang terpilih.
                   </td>
                 </tr>
               ) : (
-                filteredIzinSakitHistory.map((item, index) => (
+                filteredRows.map((item, index) => (
                   <tr key={String(item.id)}>
                     <td>{index + 1}</td>
                     <td className="strong">{formatIzinSakitTanggal(item.tanggal)}</td>
+                    <td>{getLokasiBadge(item.lokasi)}</td>
                     <td>
                       {renderIzinSakitBadge(
                         item.status,

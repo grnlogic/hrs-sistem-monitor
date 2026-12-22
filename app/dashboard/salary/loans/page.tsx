@@ -35,7 +35,7 @@ import {
 } from "@/components/ui/overlay/dialog";
 import { piutangAPI, employeeAPI } from "@/lib/api";
 import { formatCurrency } from "@/lib/utils";
-import { EditPiutangDialog, DeletePiutangDialog } from "@/components/piutang";
+import { DeletePiutangDialog } from "@/components/piutang";
 
 type Karyawan = {
   id: string;
@@ -50,11 +50,23 @@ type Piutang = {
   saldoAwal: number;
   jumlahCicilan: number;
   sisaSaldo: number;
+  totalPenambahan?: number;
   aktif: boolean;
   createdAt: string;
   updatedAt: string;
   karyawan?: Karyawan;
   cicilan?: PiutangCicilan[];
+  penambahan?: PiutangPenambahan[];
+};
+
+type PiutangPenambahan = {
+  id: string;
+  piutangId: string;
+  tanggal: string;
+  jumlahDitambah: number;
+  sisaSaldoSetelah: number;
+  createdAt: string;
+  keterangan?: string | null;
 };
 
 type PiutangCicilan = {
@@ -73,6 +85,19 @@ type PiutangCicilan = {
   } | null;
 };
 
+type LedgerEntry = {
+  key: string;
+  kind: "DEBIT" | "KREDIT";
+  dateKey: string;
+  createdMs: number;
+  tanggal: string;
+  nominal: number;
+  sisaSaldoSetelah: number;
+  keterangan?: string | null;
+  rawPenambahan?: PiutangPenambahan;
+  rawCicilan?: PiutangCicilan;
+};
+
 export default function LoansPage() {
   const [company, setCompany] = useState<CompanyFilter>("");
 
@@ -81,6 +106,7 @@ export default function LoansPage() {
   const [loading, setLoading] = useState(true);
   const [selectedLoan, setSelectedLoan] = useState<Piutang | null>(null);
   const [installments, setInstallments] = useState<PiutangCicilan[]>([]);
+  const [penambahans, setPenambahans] = useState<PiutangPenambahan[]>([]);
   const [loadingInstallments, setLoadingInstallments] = useState(false);
 
   // Search Loan List Filter State
@@ -90,7 +116,7 @@ export default function LoansPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10); // default 10
 
-  // Edit Cicilan Dialog State (Tanggal, Nominal, Keterangan)
+  // Edit Cicilan (Kredit) Dialog State
   const [editingCicilan, setEditingCicilan] = useState<PiutangCicilan | null>(null);
   const [cicilanEditData, setCicilanEditData] = useState({
     tanggal: "",
@@ -99,17 +125,40 @@ export default function LoansPage() {
   });
   const [submittingCicilanEdit, setSubmittingCicilanEdit] = useState(false);
 
-  // New Loan Form Dialog State
+  // Edit Piutang Masuk (Debit) Dialog State
+  const [editingPenambahan, setEditingPenambahan] = useState<PiutangPenambahan | null>(null);
+  const [penambahanEditData, setPenambahanEditData] = useState({
+    tanggal: "",
+    nominal: "",
+    keterangan: "",
+  });
+  const [submittingPenambahanEdit, setSubmittingPenambahanEdit] = useState(false);
+
+  // New Loan / Top-Up Form Dialog State
   const [isNewDialogOpen, setIsNewDialogOpen] = useState(false);
   const [newLoanData, setNewLoanData] = useState({
     karyawanId: "",
     saldoAwal: "",
     jumlahCicilan: "",
+    tanggal: new Date().toISOString().split("T")[0],
+    keterangan: "",
   });
   const [submittingNew, setSubmittingNew] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
 
-  // Manual Payment State
+  // Right Panel Action Mode: Debit (Piutang Masuk) vs Kredit (Pembayaran)
+  const [detailActionTab, setDetailActionTab] = useState<"debit" | "kredit">("debit");
+
+  // Piutang Masuk (Debit) Form State in Detail Panel
+  const [topUpData, setTopUpData] = useState({
+    nominal: "",
+    tanggal: new Date().toISOString().split("T")[0],
+    keterangan: "",
+    jumlahCicilanBaru: "",
+  });
+  const [submittingTopUp, setSubmittingTopUp] = useState(false);
+
+  // Manual Payment (Kredit) State in Detail Panel
   const [paymentData, setPaymentData] = useState({
     nominal: "",
     pakaiUangPribadi: false,
@@ -118,8 +167,7 @@ export default function LoansPage() {
   });
   const [submittingPayment, setSubmittingPayment] = useState(false);
 
-  // Edit & Delete Loan Dialog State
-  const [editingLoan, setEditingLoan] = useState<Piutang | null>(null);
+  // Delete Loan Dialog State
   const [deletingLoan, setDeletingLoan] = useState<Piutang | null>(null);
 
   // UI state for error / success message
@@ -192,6 +240,72 @@ export default function LoansPage() {
     }
   };
 
+  const handleOpenEditPenambahan = (item: PiutangPenambahan) => {
+    setEditingPenambahan(item);
+    setPenambahanEditData({
+      tanggal: item.tanggal ? item.tanggal.slice(0, 10) : new Date().toISOString().slice(0, 10),
+      nominal: String(item.jumlahDitambah),
+      keterangan: item.keterangan || "",
+    });
+  };
+
+  const handleSavePenambahanEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPenambahan) return;
+    setErrorMsg("");
+    setSuccessMsg("");
+
+    const numNominal = Number(penambahanEditData.nominal);
+    if (isNaN(numNominal) || numNominal <= 0) {
+      setErrorMsg("Nominal piutang masuk harus berupa angka lebih besar dari 0");
+      return;
+    }
+
+    try {
+      setSubmittingPenambahanEdit(true);
+      await piutangAPI.updatePenambahan(editingPenambahan.id, {
+        tanggal: penambahanEditData.tanggal,
+        nominal: numNominal,
+        keterangan: penambahanEditData.keterangan.trim(),
+      });
+      setSuccessMsg("Catatan piutang masuk (Debit) berhasil diperbarui!");
+      setEditingPenambahan(null);
+      await fetchLoans();
+      if (selectedLoan) {
+        await loadLedger(selectedLoan.id);
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || "Gagal mengubah catatan piutang masuk");
+    } finally {
+      setSubmittingPenambahanEdit(false);
+    }
+  };
+
+  const handleDeletePenambahan = async () => {
+    if (!editingPenambahan) return;
+    if (
+      !window.confirm(
+        "Apakah Anda yakin ingin menghapus catatan piutang masuk ini? Sisa saldo piutang akan dihitung ulang."
+      )
+    )
+      return;
+
+    try {
+      setSubmittingPenambahanEdit(true);
+      await piutangAPI.deletePenambahan(editingPenambahan.id);
+      setSuccessMsg("Catatan piutang masuk (Debit) berhasil dihapus!");
+      setEditingPenambahan(null);
+      await fetchLoans();
+      if (selectedLoan) {
+        await loadLedger(selectedLoan.id);
+      }
+    } catch (err: any) {
+      setErrorMsg(err.message || "Gagal menghapus catatan piutang masuk");
+    } finally {
+      setSubmittingPenambahanEdit(false);
+    }
+  };
+
   const fetchLoans = async () => {
     try {
       setLoading(true);
@@ -206,6 +320,7 @@ export default function LoansPage() {
         } else {
           setSelectedLoan(null);
           setInstallments([]);
+          setPenambahans([]);
         }
       }
     } catch (err: any) {
@@ -236,21 +351,33 @@ export default function LoansPage() {
     fetchEmployees();
   }, [company]);
 
-  const loadInstallments = async (loanId: string) => {
+  const loadLedger = async (loanId: string) => {
     try {
       setLoadingInstallments(true);
-      const res = await piutangAPI.getCicilanList(loanId);
-      setInstallments(res || []);
+      const [cicilanRes, penambahanRes] = await Promise.all([
+        piutangAPI.getCicilanList(loanId),
+        piutangAPI.getPenambahanList(loanId),
+      ]);
+      setInstallments(cicilanRes || []);
+      setPenambahans(penambahanRes || []);
     } catch (err) {
-      console.error("Gagal mengambil data cicilan", err);
+      console.error("Gagal mengambil buku mutasi piutang", err);
     } finally {
       setLoadingInstallments(false);
     }
   };
 
+  const loadInstallments = loadLedger;
+
   const handleSelectLoan = (loan: Piutang) => {
     setSelectedLoan(loan);
-    loadInstallments(loan.id);
+    void loadLedger(loan.id);
+    setTopUpData({
+      nominal: "",
+      tanggal: new Date().toISOString().split("T")[0],
+      keterangan: "",
+      jumlahCicilanBaru: "",
+    });
     // Reset payment form
     setPaymentData({
       nominal: "",
@@ -260,13 +387,64 @@ export default function LoansPage() {
     });
   };
 
+  const selectedEmployeeActiveLoan = loans.find(
+    (l) => l.karyawanId === newLoanData.karyawanId && l.aktif
+  );
+
   const handleCreateLoan = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
     setSuccessMsg("");
 
-    if (!newLoanData.karyawanId || !newLoanData.saldoAwal || !newLoanData.jumlahCicilan) {
-      setErrorMsg("Semua field formulir wajib diisi!");
+    if (!newLoanData.karyawanId) {
+      setErrorMsg("Pilih karyawan Non-Staff terlebih dahulu!");
+      return;
+    }
+
+    if (selectedEmployeeActiveLoan) {
+      const nominal = Number(newLoanData.saldoAwal);
+      if (isNaN(nominal) || nominal <= 0) {
+        setErrorMsg("Nominal piutang masuk harus lebih besar dari 0!");
+        return;
+      }
+      const cicilanBaru =
+        newLoanData.jumlahCicilan.trim() !== "" ? Number(newLoanData.jumlahCicilan) : null;
+      if (cicilanBaru !== null && (isNaN(cicilanBaru) || cicilanBaru <= 0)) {
+        setErrorMsg("Cicilan per minggu harus lebih besar dari 0!");
+        return;
+      }
+
+      try {
+        setSubmittingNew(true);
+        await piutangAPI.tambahPiutang(selectedEmployeeActiveLoan.id, {
+          nominal,
+          tanggal: newLoanData.tanggal,
+          keterangan: newLoanData.keterangan.trim(),
+          jumlahCicilan: cicilanBaru,
+        });
+        setSuccessMsg("Piutang masuk (Debit) berhasil ditambahkan dan total saldo terbaru siap masuk penggajian!");
+        setIsNewDialogOpen(false);
+        setNewLoanData({
+          karyawanId: "",
+          saldoAwal: "",
+          jumlahCicilan: "",
+          tanggal: new Date().toISOString().split("T")[0],
+          keterangan: "",
+        });
+        await fetchLoans();
+        if (selectedLoan?.id === selectedEmployeeActiveLoan.id) {
+          await loadLedger(selectedEmployeeActiveLoan.id);
+        }
+      } catch (err: any) {
+        setErrorMsg(err.message || "Gagal mencatat piutang masuk");
+      } finally {
+        setSubmittingNew(false);
+      }
+      return;
+    }
+
+    if (!newLoanData.saldoAwal || !newLoanData.jumlahCicilan) {
+      setErrorMsg("Saldo awal dan cicilan per minggu wajib diisi!");
       return;
     }
 
@@ -277,14 +455,63 @@ export default function LoansPage() {
         saldoAwal: Number(newLoanData.saldoAwal),
         jumlahCicilan: Number(newLoanData.jumlahCicilan),
       });
-      setSuccessMsg("Piutang baru berhasil didaftarkan!");
+      setSuccessMsg("Piutang baru (Debit) berhasil dicatat!");
       setIsNewDialogOpen(false);
-      setNewLoanData({ karyawanId: "", saldoAwal: "", jumlahCicilan: "" });
-      fetchLoans();
+      setNewLoanData({
+        karyawanId: "",
+        saldoAwal: "",
+        jumlahCicilan: "",
+        tanggal: new Date().toISOString().split("T")[0],
+        keterangan: "",
+      });
+      await fetchLoans();
     } catch (err: any) {
-      setErrorMsg(err.message || "Gagal membuat piutang baru");
+      setErrorMsg(err.message || "Gagal mencatat piutang baru");
     } finally {
       setSubmittingNew(false);
+    }
+  };
+
+  const handleTopUpPiutang = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedLoan) return;
+    setErrorMsg("");
+    setSuccessMsg("");
+
+    const nominal = Number(topUpData.nominal);
+    if (isNaN(nominal) || nominal <= 0) {
+      setErrorMsg("Masukkan nominal piutang masuk yang valid!");
+      return;
+    }
+    const cicilanBaru =
+      topUpData.jumlahCicilanBaru.trim() !== "" ? Number(topUpData.jumlahCicilanBaru) : null;
+    if (cicilanBaru !== null && (isNaN(cicilanBaru) || cicilanBaru <= 0)) {
+      setErrorMsg("Cicilan per minggu harus lebih besar dari 0!");
+      return;
+    }
+
+    try {
+      setSubmittingTopUp(true);
+      await piutangAPI.tambahPiutang(selectedLoan.id, {
+        nominal,
+        tanggal: topUpData.tanggal,
+        keterangan: topUpData.keterangan.trim(),
+        jumlahCicilan: cicilanBaru,
+      });
+
+      setSuccessMsg("Piutang masuk (Debit) berhasil dicatat dan total saldo terbaru otomatis masuk penggajian!");
+      await fetchLoans();
+      await loadLedger(selectedLoan.id);
+      setTopUpData({
+        nominal: "",
+        tanggal: new Date().toISOString().split("T")[0],
+        keterangan: "",
+        jumlahCicilanBaru: "",
+      });
+    } catch (err: any) {
+      setErrorMsg(err.message || "Gagal mencatat piutang masuk");
+    } finally {
+      setSubmittingTopUp(false);
     }
   };
 
@@ -345,15 +572,41 @@ export default function LoansPage() {
     }
   };
 
-  // Filter employees for new loan selector to only show those without active loans
-  const employeesAvailable = employees.filter((emp) => {
-    const hasActiveLoan = loans.some((l) => l.karyawanId === emp.id && l.aktif);
-    return !hasActiveLoan;
-  });
-
-  const filteredEmployeesAvailable = employeesAvailable.filter((emp) =>
+  // Semua karyawan Non-Staff dapat dipilih: tanpa piutang aktif = Catat Piutang Baru (Debit),
+  // sudah ada piutang aktif = Tambah Piutang Masuk (Debit) ke saldo berjalan.
+  const filteredEmployeesAvailable = employees.filter((emp) =>
     emp.namaLengkap.toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const ledgerEntries: LedgerEntry[] = [
+    ...penambahans.map((p) => ({
+      key: `debit-${p.id}`,
+      kind: "DEBIT" as const,
+      dateKey: p.tanggal ? p.tanggal.slice(0, 10) : "",
+      createdMs: p.createdAt ? new Date(p.createdAt).getTime() : 0,
+      tanggal: p.tanggal,
+      nominal: Number(p.jumlahDitambah || 0),
+      sisaSaldoSetelah: Number(p.sisaSaldoSetelah || 0),
+      keterangan: p.keterangan,
+      rawPenambahan: p,
+    })),
+    ...installments.map((c) => ({
+      key: `kredit-${c.id}`,
+      kind: "KREDIT" as const,
+      dateKey: c.tanggal ? c.tanggal.slice(0, 10) : "",
+      createdMs: c.createdAt ? new Date(c.createdAt).getTime() : 0,
+      tanggal: c.tanggal,
+      nominal: Number(c.jumlahDipotong || 0),
+      sisaSaldoSetelah: Number(c.sisaSaldoSetelah || 0),
+      keterangan: c.keterangan,
+      rawCicilan: c,
+    })),
+  ].sort((a, b) => {
+    if (a.dateKey !== b.dateKey) return b.dateKey.localeCompare(a.dateKey);
+    if (a.createdMs !== b.createdMs) return b.createdMs - a.createdMs;
+    if (a.kind !== b.kind) return a.kind === "KREDIT" ? -1 : 1;
+    return b.key.localeCompare(a.key);
+  });
 
   // Statistics calculations
   const activeLoans = loans.filter((l) => l.aktif);
@@ -418,7 +671,7 @@ export default function LoansPage() {
               className="hrd-btn primary"
               onClick={() => setIsNewDialogOpen(true)}
             >
-              Daftarkan pinjaman
+              Catat Piutang Baru (Debit)
             </button>
           </>
         }
@@ -514,7 +767,16 @@ export default function LoansPage() {
                             </p>
                           </div>
                         </td>
-                        <td className="right tabular-nums">{formatCurrency(loan.saldoAwal)}</td>
+                        <td className="right tabular-nums">
+                          <div>
+                            <p>{formatCurrency(loan.saldoAwal)}</p>
+                            {Number(loan.totalPenambahan || 0) > 0 && (
+                              <p className="text-[12px] text-[var(--warn)]">
+                                +{formatCurrency(Number(loan.totalPenambahan))} masuk
+                              </p>
+                            )}
+                          </div>
+                        </td>
                         <td className="right tabular-nums text-[var(--ink2)]">
                           {formatCurrency(loan.jumlahCicilan)}
                         </td>
@@ -531,14 +793,6 @@ export default function LoansPage() {
                             className="flex items-center gap-1.5"
                             onClick={(e) => e.stopPropagation()}
                           >
-                            <button
-                              type="button"
-                              className="hrd-btn sm"
-                              onClick={() => setEditingLoan(loan)}
-                              title="Edit Piutang"
-                            >
-                              Edit
-                            </button>
                             <button
                               type="button"
                               className="hrd-btn sm danger"
@@ -609,13 +863,6 @@ export default function LoansPage() {
                 </StatusText>
                 <button
                   type="button"
-                  className="hrd-btn sm"
-                  onClick={() => setEditingLoan(selectedLoan)}
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
                   className="hrd-btn sm danger"
                   onClick={() =>
                     setDeletingLoan({ ...selectedLoan, cicilan: installments })
@@ -640,6 +887,11 @@ export default function LoansPage() {
                   <p className="mt-1 text-[16px] font-bold tabular-nums text-[var(--ink)]">
                     {formatCurrency(selectedLoan.saldoAwal)}
                   </p>
+                  {Number(selectedLoan.totalPenambahan || 0) > 0 && (
+                    <p className="mt-0.5 text-[12px] text-[var(--warn)] tabular-nums">
+                      + Piutang masuk: {formatCurrency(Number(selectedLoan.totalPenambahan))}
+                    </p>
+                  )}
                 </div>
                 <div className="border border-[var(--line)] bg-[var(--sunken)] p-3">
                   <p className="text-[14px] text-[var(--ink2)]">Cicilan / minggu</p>
@@ -656,90 +908,191 @@ export default function LoansPage() {
               </div>
 
               {selectedLoan.aktif && (
-                <form
-                  onSubmit={handleManualPayment}
-                  className="hrd-filter-box space-y-3"
-                >
-                  <h4 className="text-[15px] font-bold text-[var(--ink)]">
-                    Catat pembayaran cicilan
-                  </h4>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="hrd-field">
-                      <label>Nominal (Rp)</label>
-                      <Input
-                        type="number"
-                        placeholder="0"
-                        min={1}
-                        required
-                        value={paymentData.nominal}
-                        onChange={(e) =>
-                          setPaymentData({
-                            ...paymentData,
-                            nominal: e.target.value,
-                          })
-                        }
-                      />
-                    </div>
-                    <div className="hrd-field">
-                      <label>Tanggal</label>
-                      <Input
-                        type="date"
-                        required
-                        value={paymentData.tanggal}
-                        onChange={(e) =>
-                          setPaymentData({
-                            ...paymentData,
-                            tanggal: e.target.value,
-                          })
-                        }
-                      />
-                    </div>
+                <div className="hrd-filter-box space-y-3">
+                  <div className="hrd-tabs" role="tablist">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-current={detailActionTab === "debit" ? "true" : undefined}
+                      onClick={() => setDetailActionTab("debit")}
+                    >
+                      Catat Piutang Masuk (Debit)
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-current={detailActionTab === "kredit" ? "true" : undefined}
+                      onClick={() => setDetailActionTab("kredit")}
+                    >
+                      Catat Pembayaran (Kredit)
+                    </button>
                   </div>
 
-                  <div className="hrd-field">
-                    <label>Keterangan (opsional)</label>
-                    <Input
-                      type="text"
-                      placeholder="Contoh: Penyesuaian saldo kas keuangan per Nov 2026"
-                      maxLength={255}
-                      value={paymentData.keterangan}
-                      onChange={(e) =>
-                        setPaymentData({
-                          ...paymentData,
-                          keterangan: e.target.value,
-                        })
-                      }
-                    />
-                  </div>
+                  {detailActionTab === "debit" ? (
+                    <form onSubmit={handleTopUpPiutang} className="space-y-3">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="hrd-field">
+                          <label>Nominal Piutang Masuk (Rp)</label>
+                          <Input
+                            type="number"
+                            placeholder="0"
+                            min={1}
+                            required
+                            value={topUpData.nominal}
+                            onChange={(e) =>
+                              setTopUpData({
+                                ...topUpData,
+                                nominal: e.target.value,
+                              })
+                            }
+                          />
+                        </div>
+                        <div className="hrd-field">
+                          <label>Tanggal</label>
+                          <Input
+                            type="date"
+                            required
+                            value={topUpData.tanggal}
+                            onChange={(e) =>
+                              setTopUpData({
+                                ...topUpData,
+                                tanggal: e.target.value,
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
 
-                  <label htmlFor="pakaiUangPribadi" className="hrd-check">
-                    <Checkbox
-                      id="pakaiUangPribadi"
-                      checked={paymentData.pakaiUangPribadi}
-                      onCheckedChange={(checked) =>
-                        setPaymentData({
-                          ...paymentData,
-                          pakaiUangPribadi: Boolean(checked),
-                        })
-                      }
-                    />
-                    <span>Pembayaran menggunakan uang pribadi</span>
-                  </label>
+                      <div className="hrd-field">
+                        <label>Keterangan (opsional)</label>
+                        <Input
+                          type="text"
+                          placeholder="Contoh: Pinjaman baru / kasbon berobat"
+                          maxLength={255}
+                          value={topUpData.keterangan}
+                          onChange={(e) =>
+                            setTopUpData({
+                              ...topUpData,
+                              keterangan: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
 
-                  <button
-                    type="submit"
-                    disabled={submittingPayment}
-                    className="hrd-btn primary w-full justify-center"
-                  >
-                    {submittingPayment ? "Mencatat..." : "Catat pembayaran"}
-                  </button>
-                </form>
+                      <div className="hrd-field">
+                        <label>Ubah Cicilan / Minggu (Rp, opsional)</label>
+                        <Input
+                          type="number"
+                          min={1}
+                          placeholder={`Tetap (${formatCurrency(selectedLoan.jumlahCicilan)})`}
+                          value={topUpData.jumlahCicilanBaru}
+                          onChange={(e) =>
+                            setTopUpData({
+                              ...topUpData,
+                              jumlahCicilanBaru: e.target.value,
+                            })
+                          }
+                        />
+                        <span className="hrd-hint">
+                          Total saldo baru setelah ditambah:{" "}
+                          <strong className="text-[var(--ink)]">
+                            {formatCurrency(
+                              Number(selectedLoan.sisaSaldo) +
+                                (Number(topUpData.nominal) > 0 ? Number(topUpData.nominal) : 0)
+                            )}
+                          </strong>{" "}
+                          (otomatis masuk penggajian Non-Staff).
+                        </span>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={submittingTopUp}
+                        className="hrd-btn primary w-full justify-center"
+                      >
+                        {submittingTopUp ? "Mencatat..." : "Catat Piutang Masuk (Debit)"}
+                      </button>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleManualPayment} className="space-y-3">
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div className="hrd-field">
+                          <label>Nominal (Rp)</label>
+                          <Input
+                            type="number"
+                            placeholder="0"
+                            min={1}
+                            required
+                            value={paymentData.nominal}
+                            onChange={(e) =>
+                              setPaymentData({
+                                ...paymentData,
+                                nominal: e.target.value,
+                              })
+                            }
+                          />
+                        </div>
+                        <div className="hrd-field">
+                          <label>Tanggal</label>
+                          <Input
+                            type="date"
+                            required
+                            value={paymentData.tanggal}
+                            onChange={(e) =>
+                              setPaymentData({
+                                ...paymentData,
+                                tanggal: e.target.value,
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      <div className="hrd-field">
+                        <label>Keterangan (opsional)</label>
+                        <Input
+                          type="text"
+                          placeholder="Contoh: Penyesuaian saldo kas keuangan per Nov 2026"
+                          maxLength={255}
+                          value={paymentData.keterangan}
+                          onChange={(e) =>
+                            setPaymentData({
+                              ...paymentData,
+                              keterangan: e.target.value,
+                            })
+                          }
+                        />
+                      </div>
+
+                      <label htmlFor="pakaiUangPribadi" className="hrd-check">
+                        <Checkbox
+                          id="pakaiUangPribadi"
+                          checked={paymentData.pakaiUangPribadi}
+                          onCheckedChange={(checked) =>
+                            setPaymentData({
+                              ...paymentData,
+                              pakaiUangPribadi: Boolean(checked),
+                            })
+                          }
+                        />
+                        <span>Pembayaran menggunakan uang pribadi</span>
+                      </label>
+
+                      <button
+                        type="submit"
+                        disabled={submittingPayment}
+                        className="hrd-btn primary w-full justify-center"
+                      >
+                        {submittingPayment ? "Mencatat..." : "Catat Pembayaran (Kredit)"}
+                      </button>
+                    </form>
+                  )}
+                </div>
               )}
 
               <div className="space-y-2">
                 <h4 className="text-[15px] font-bold text-[var(--ink)]">
-                  Riwayat pembayaran cicilan
+                  Buku mutasi piutang (Debit &amp; Kredit)
                 </h4>
 
                 <div className="hrd-tbl max-h-[340px] overflow-y-auto">
@@ -748,7 +1101,7 @@ export default function LoansPage() {
                       <tr>
                         <th>Tanggal</th>
                         <th className="right tabular-nums">Nominal</th>
-                        <th>Metode</th>
+                        <th>Jenis / Metode</th>
                         <th>Keterangan</th>
                         <th className="right tabular-nums">Sisa</th>
                         <th>Aksi</th>
@@ -758,20 +1111,20 @@ export default function LoansPage() {
                       {loadingInstallments ? (
                         <tr>
                           <td colSpan={6} className="text-[var(--ink2)]">
-                            Memuat riwayat...
+                            Memuat riwayat mutasi...
                           </td>
                         </tr>
-                      ) : installments.length === 0 ? (
+                      ) : ledgerEntries.length === 0 ? (
                         <tr>
                           <td colSpan={6} className="text-[var(--ink2)]">
-                            Belum ada pembayaran cicilan dicatat.
+                            Belum ada mutasi piutang masuk atau cicilan dicatat.
                           </td>
                         </tr>
                       ) : (
-                        installments.map((inst) => (
-                          <tr key={inst.id}>
+                        ledgerEntries.map((entry) => (
+                          <tr key={entry.key}>
                             <td className="whitespace-nowrap">
-                              {new Date(inst.tanggal).toLocaleDateString(
+                              {new Date(entry.tanggal).toLocaleDateString(
                                 "id-ID",
                                 {
                                   day: "2-digit",
@@ -780,36 +1133,57 @@ export default function LoansPage() {
                                 }
                               )}
                             </td>
-                            <td className="right tabular-nums whitespace-nowrap font-medium text-[var(--ink)]">
-                              {formatCurrency(inst.jumlahDipotong)}
+                            <td
+                              className={`right tabular-nums whitespace-nowrap font-medium ${
+                                entry.kind === "DEBIT"
+                                  ? "text-[var(--warn)]"
+                                  : "text-[var(--ink)]"
+                              }`}
+                            >
+                              {entry.kind === "DEBIT" ? "+" : "-"}
+                              {formatCurrency(entry.nominal)}
                             </td>
                             <td className="whitespace-nowrap">
-                              {inst.pakaiUangPribadi ? (
+                              {entry.kind === "DEBIT" ? (
+                                <Tag className="border-[var(--warn)] text-[var(--warn)]">
+                                  Piutang Masuk (Debit)
+                                </Tag>
+                              ) : entry.rawCicilan?.pakaiUangPribadi ? (
                                 <Tag className="border-[var(--ok)] text-[var(--ok)]">
-                                  Uang Pribadi
+                                  Uang Pribadi (Kredit)
                                 </Tag>
                               ) : (
                                 <Tag className="border-[var(--accent)] text-[var(--accent)]">
-                                  Slip Gaji
+                                  Slip Gaji (Kredit)
                                 </Tag>
                               )}
                             </td>
                             <td className="min-w-[120px]">
-                              {inst.keterangan ? (
-                                <span>{inst.keterangan}</span>
+                              {entry.keterangan ? (
+                                <span>{entry.keterangan}</span>
                               ) : (
                                 <span className="text-[var(--ink2)]">-</span>
                               )}
                             </td>
                             <td className="right tabular-nums whitespace-nowrap font-medium">
-                              {formatCurrency(inst.sisaSaldoSetelah)}
+                              {formatCurrency(entry.sisaSaldoSetelah)}
                             </td>
                             <td>
                               <button
                                 type="button"
                                 className="hrd-btn sm"
-                                onClick={() => handleOpenEditCicilan(inst)}
-                                title="Edit Catatan Cicilan"
+                                onClick={() => {
+                                  if (entry.kind === "DEBIT" && entry.rawPenambahan) {
+                                    handleOpenEditPenambahan(entry.rawPenambahan);
+                                  } else if (entry.rawCicilan) {
+                                    handleOpenEditCicilan(entry.rawCicilan);
+                                  }
+                                }}
+                                title={
+                                  entry.kind === "DEBIT"
+                                    ? "Edit Catatan Piutang Masuk"
+                                    : "Edit Catatan Cicilan"
+                                }
                               >
                                 Edit
                               </button>
@@ -834,9 +1208,15 @@ export default function LoansPage() {
       <Dialog open={isNewDialogOpen} onOpenChange={setIsNewDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Daftarkan Pinjaman Baru</DialogTitle>
+            <DialogTitle>
+              {selectedEmployeeActiveLoan
+                ? "Catat Piutang Masuk (Debit)"
+                : "Catat Piutang Baru (Debit)"}
+            </DialogTitle>
             <DialogDescription>
-              Isi data karyawan non-staff untuk mendaftarkan piutang atau pinjaman baru.
+              {selectedEmployeeActiveLoan
+                ? "Karyawan sudah memiliki piutang aktif. Pinjaman baru ini akan ditambahkan ke saldo piutang berjalan dan otomatis masuk penggajian."
+                : "Isi data karyawan non-staff untuk mencatat piutang awal (Debit) baru."}
             </DialogDescription>
           </DialogHeader>
 
@@ -867,19 +1247,47 @@ export default function LoansPage() {
                       Tidak ada karyawan tersedia
                     </div>
                   ) : (
-                    filteredEmployeesAvailable.map((emp) => (
-                      <SelectItem key={emp.id} value={emp.id}>
-                        {emp.namaLengkap} ({emp.departemen})
-                      </SelectItem>
-                    ))
+                    filteredEmployeesAvailable.map((emp) => {
+                      const activeLoan = loans.find(
+                        (l) => l.karyawanId === emp.id && l.aktif
+                      );
+                      return (
+                        <SelectItem key={emp.id} value={emp.id}>
+                          {emp.namaLengkap} ({emp.departemen})
+                          {activeLoan
+                            ? ` — Aktif: ${formatCurrency(activeLoan.sisaSaldo)}`
+                            : ""}
+                        </SelectItem>
+                      );
+                    })
                   )}
                 </SelectContent>
               </Select>
             </div>
 
+            {selectedEmployeeActiveLoan && (
+              <div className="border-l-2 border-l-[var(--warn)] bg-[var(--sunken)] px-3 py-2 text-[13px] text-[var(--ink)]">
+                Saldo berjalan saat ini:{" "}
+                <strong>{formatCurrency(selectedEmployeeActiveLoan.sisaSaldo)}</strong>{" "}
+                · Proyeksi setelah penambahan:{" "}
+                <strong>
+                  {formatCurrency(
+                    Number(selectedEmployeeActiveLoan.sisaSaldo) +
+                      (Number(newLoanData.saldoAwal) > 0
+                        ? Number(newLoanData.saldoAwal)
+                        : 0)
+                  )}
+                </strong>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="hrd-field">
-                <label>Saldo Awal (Rp)</label>
+                <label>
+                  {selectedEmployeeActiveLoan
+                    ? "Nominal Piutang Masuk (Rp)"
+                    : "Saldo Awal (Rp)"}
+                </label>
                 <Input
                   type="number"
                   placeholder="0"
@@ -895,12 +1303,20 @@ export default function LoansPage() {
                 />
               </div>
               <div className="hrd-field">
-                <label>Cicilan / Minggu (Rp)</label>
+                <label>
+                  {selectedEmployeeActiveLoan
+                    ? "Ubah Cicilan / Minggu (opsional)"
+                    : "Cicilan / Minggu (Rp)"}
+                </label>
                 <Input
                   type="number"
-                  placeholder="0"
+                  placeholder={
+                    selectedEmployeeActiveLoan
+                      ? `Tetap (${formatCurrency(selectedEmployeeActiveLoan.jumlahCicilan)})`
+                      : "0"
+                  }
                   min={1}
-                  required
+                  required={!selectedEmployeeActiveLoan}
                   value={newLoanData.jumlahCicilan}
                   onChange={(e) =>
                     setNewLoanData({
@@ -912,6 +1328,40 @@ export default function LoansPage() {
               </div>
             </div>
 
+            {selectedEmployeeActiveLoan && (
+              <>
+                <div className="hrd-field">
+                  <label>Tanggal</label>
+                  <Input
+                    type="date"
+                    required
+                    value={newLoanData.tanggal}
+                    onChange={(e) =>
+                      setNewLoanData({
+                        ...newLoanData,
+                        tanggal: e.target.value,
+                      })
+                    }
+                  />
+                </div>
+                <div className="hrd-field">
+                  <label>Keterangan (Opsional)</label>
+                  <Input
+                    type="text"
+                    placeholder="Contoh: Pinjaman baru / kasbon tambahan"
+                    maxLength={255}
+                    value={newLoanData.keterangan}
+                    onChange={(e) =>
+                      setNewLoanData({
+                        ...newLoanData,
+                        keterangan: e.target.value,
+                      })
+                    }
+                  />
+                </div>
+              </>
+            )}
+
             <DialogFooter className="border-t border-[var(--line)] pt-4 flex justify-end gap-2">
               <Button
                 type="button"
@@ -921,8 +1371,98 @@ export default function LoansPage() {
                 Batal
               </Button>
               <Button type="submit" disabled={submittingNew}>
-                {submittingNew ? "Mendaftar..." : "Daftarkan Pinjaman"}
+                {submittingNew
+                  ? "Menyimpan..."
+                  : selectedEmployeeActiveLoan
+                    ? "Catat Piutang Masuk (Debit)"
+                    : "Catat Piutang Baru (Debit)"}
               </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(editingPenambahan)}
+        onOpenChange={(open) => !open && setEditingPenambahan(null)}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Catatan Piutang Masuk (Debit)</DialogTitle>
+            <DialogDescription>
+              Ubah tanggal, nominal penambahan, atau keterangan piutang masuk. Sisa saldo dihitung ulang otomatis.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSavePenambahanEdit} className="space-y-4 pt-2">
+            <div className="hrd-field">
+              <label>Tanggal Piutang Masuk</label>
+              <Input
+                type="date"
+                required
+                value={penambahanEditData.tanggal}
+                onChange={(e) =>
+                  setPenambahanEditData({
+                    ...penambahanEditData,
+                    tanggal: e.target.value,
+                  })
+                }
+              />
+            </div>
+
+            <div className="hrd-field">
+              <label>Nominal Piutang Masuk (Rp)</label>
+              <Input
+                type="number"
+                min={1}
+                required
+                value={penambahanEditData.nominal}
+                onChange={(e) =>
+                  setPenambahanEditData({
+                    ...penambahanEditData,
+                    nominal: e.target.value,
+                  })
+                }
+              />
+            </div>
+
+            <div className="hrd-field">
+              <label>Keterangan (Opsional)</label>
+              <Input
+                type="text"
+                placeholder="Contoh: Pinjaman baru / kasbon tambahan"
+                maxLength={255}
+                value={penambahanEditData.keterangan}
+                onChange={(e) =>
+                  setPenambahanEditData({
+                    ...penambahanEditData,
+                    keterangan: e.target.value,
+                  })
+                }
+              />
+            </div>
+
+            <DialogFooter className="border-t border-[var(--line)] pt-4 flex justify-between items-center">
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={handleDeletePenambahan}
+                disabled={submittingPenambahanEdit}
+              >
+                Hapus Mutasi
+              </Button>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEditingPenambahan(null)}
+                >
+                  Batal
+                </Button>
+                <Button type="submit" disabled={submittingPenambahanEdit}>
+                  {submittingPenambahanEdit ? "Menyimpan..." : "Simpan Perubahan"}
+                </Button>
+              </div>
             </DialogFooter>
           </form>
         </DialogContent>
@@ -1015,17 +1555,6 @@ export default function LoansPage() {
           </form>
         </DialogContent>
       </Dialog>
-
-      <EditPiutangDialog
-        open={Boolean(editingLoan)}
-        onOpenChange={(open) => !open && setEditingLoan(null)}
-        piutang={editingLoan}
-        onSuccess={() => {
-          setEditingLoan(null);
-          setSuccessMsg("Data piutang berhasil diperbarui");
-          fetchLoans();
-        }}
-      />
 
       <DeletePiutangDialog
         open={Boolean(deletingLoan)}

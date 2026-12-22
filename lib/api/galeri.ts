@@ -1,4 +1,5 @@
-import { apiRequest, API_BASE_URL, API_TIMEOUT, getAuthToken } from "./core"
+import { apiRequest, API_BASE_URL, UPLOAD_TIMEOUT_MS, getAuthToken, uploadFormDataWithProgress } from "./core"
+import { compressImageFile } from "@/lib/image-compress"
 import type { GaleriTipeMedia, GaleriItem, LokasiCode } from "./types"
 
 export const galleryAPI = {
@@ -27,47 +28,51 @@ export const galleryAPI = {
     label?: string
     lokasi?: LokasiCode
     thumbnail?: File
+    onProgress?: (percent: number) => void
   }) => {
     const token = getAuthToken()
+    let uploadFile = payload.file
+    if (payload.tipe === "FOTO") {
+      const compressed = await compressImageFile(payload.file, {
+        maxDimension: 1920,
+        maxSizeBytes: 1200 * 1024,
+        minCompressThresholdBytes: 400 * 1024,
+      })
+      uploadFile = compressed.file
+    }
+
+    let uploadThumbnail = payload.thumbnail
+    if (uploadThumbnail) {
+      const compressedThumb = await compressImageFile(uploadThumbnail, {
+        maxDimension: 1200,
+        maxSizeBytes: 500 * 1024,
+        minCompressThresholdBytes: 250 * 1024,
+      })
+      uploadThumbnail = compressedThumb.file
+    }
+
     const formData = new FormData()
     formData.append("judul", payload.judul)
     formData.append("tipe", payload.tipe)
-    formData.append("file", payload.file)
+    formData.append("file", uploadFile)
     if (payload.label) formData.append("label", payload.label)
     if (payload.lokasi) formData.append("lokasi", payload.lokasi)
-    if (payload.thumbnail) formData.append("thumbnail", payload.thumbnail)
+    if (uploadThumbnail) formData.append("thumbnail", uploadThumbnail)
 
-    const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT)
+    const timeoutMs =
+      payload.tipe === "VIDEO" ? Math.max(UPLOAD_TIMEOUT_MS, 300000) : UPLOAD_TIMEOUT_MS
 
-    try {
-      const response = await fetch(`${API_BASE_URL}/galeri`, {
-        method: "POST",
-        headers: {
-          ...(token && { Authorization: `Bearer ${token}` }),
-        },
-        body: formData,
-        signal: controller.signal,
-      })
-
-      clearTimeout(timeoutId)
-
-      if (!response.ok) {
-        const err = await response.json().catch(() => null)
-        throw new Error(err?.error || `HTTP error! status: ${response.status}`)
-      }
-
-      return response.json() as Promise<{
-        message: string
-        item: GaleriItem
-      }>
-    } catch (error) {
-      clearTimeout(timeoutId)
-      if (error instanceof Error && error.name === "AbortError") {
-        throw new Error(`Request timeout after ${API_TIMEOUT}ms`)
-      }
-      throw error
-    }
+    return uploadFormDataWithProgress<{
+      message: string
+      item: GaleriItem
+    }>({
+      url: `${API_BASE_URL}/galeri`,
+      formData,
+      token,
+      timeoutMs,
+      responseType: "json",
+      onProgress: payload.onProgress,
+    })
   },
 
   remove: async (id: string) => {

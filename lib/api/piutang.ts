@@ -37,6 +37,41 @@ export const piutangAPI = {
     return apiRequest(`/piutang/${id}/cicilan`);
   },
 
+  getPenambahanList: async (id: string) => {
+    return apiRequest(`/piutang/${id}/tambah`);
+  },
+
+  tambahPiutang: async (
+    id: string,
+    data: {
+      nominal: number;
+      tanggal?: string;
+      keterangan?: string;
+      jumlahCicilan?: number | null;
+    }
+  ) => {
+    return apiRequest(`/piutang/${id}/tambah`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  updatePenambahan: async (
+    penambahanId: string,
+    data: { tanggal?: string; nominal?: number; keterangan?: string }
+  ) => {
+    return apiRequest(`/piutang/penambahan/${penambahanId}`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  },
+
+  deletePenambahan: async (penambahanId: string) => {
+    return apiRequest(`/piutang/penambahan/${penambahanId}`, {
+      method: "DELETE",
+    });
+  },
+
   bayarManual: async (
     id: string,
     data: { nominal: number; pakaiUangPribadi: boolean; tanggal?: string; keterangan?: string }

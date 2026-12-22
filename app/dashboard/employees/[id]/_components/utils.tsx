@@ -123,3 +123,29 @@ export function formatIzinSakitTanggal(tanggal?: string) {
 
   return isSunday ? `${formatted} (MINGGU)` : formatted;
 }
+
+export function formatDateRangeLabel(startDate: string, endDate: string): string {
+  if (startDate && endDate) return `${startDate} s/d ${endDate}`;
+  if (startDate) return `Mulai ${startDate}`;
+  if (endDate) return `Sampai ${endDate}`;
+  return "Semua periode";
+}
+
+export function filterAttendanceRowsByRangeAndLocation<
+  T extends { tanggal?: string | null; lokasi?: string | null },
+>(rows: T[], startDate: string, endDate: string, locationFilter: string): T[] {
+  return rows.filter((item) => {
+    if (
+      locationFilter !== "ALL" &&
+      String(item.lokasi || "").toUpperCase() !== locationFilter
+    ) {
+      return false;
+    }
+    const dateStr = item?.tanggal
+      ? new Date(item.tanggal).toISOString().slice(0, 10)
+      : "";
+    if (startDate && dateStr && dateStr < startDate) return false;
+    if (endDate && dateStr && dateStr > endDate) return false;
+    return true;
+  });
+}

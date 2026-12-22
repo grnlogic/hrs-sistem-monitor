@@ -485,6 +485,7 @@ export default function ArsipPage() {
   const [lokasi, setLokasi] = useState<string>(session?.user?.lokasi || "PJP");
   const [files, setFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState("");
 
   useEffect(() => {
     if (!lokasi && session?.user?.lokasi) {
@@ -616,13 +617,28 @@ export default function ArsipPage() {
       setUploading(true);
       setError("");
 
-      for (const currentFile of files) {
+      for (let i = 0; i < files.length; i += 1) {
+        const currentFile = files[i];
+        setUploadStatus(
+          files.length > 1
+            ? `Mengupload ${i + 1}/${files.length} (0%)...`
+            : "Mengupload 0%..."
+        );
         await galleryAPI.upload({
           judul: selectedUploadTitle,
           label: normalizedLabel || undefined,
           tipe: "DOKUMEN" as GaleriTipeMedia,
           lokasi: (lokasi || undefined) as Lokasi | undefined,
           file: currentFile,
+          onProgress: (pct) => {
+            setUploadStatus(
+              files.length > 1
+                ? `Mengupload ${i + 1}/${files.length} (${pct}%)...`
+                : pct >= 100
+                  ? "Menyimpan..."
+                  : `Mengupload ${pct}%...`
+            );
+          },
         });
       }
 
@@ -639,6 +655,7 @@ export default function ArsipPage() {
       setError(err instanceof Error ? err.message : "Upload arsip gagal");
     } finally {
       setUploading(false);
+      setUploadStatus("");
     }
   };
 
@@ -769,7 +786,7 @@ export default function ArsipPage() {
                   className="hrd-btn primary"
                   disabled={uploading}
                 >
-                  {uploading ? "Mengupload..." : "Upload arsip"}
+                  {uploading ? uploadStatus || "Mengupload..." : "Upload arsip"}
                 </button>
               </div>
             </form>

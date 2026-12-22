@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { BentoGrid, BentoTile, EmptyState, StatusText, Tag } from "@/components/ui/hrd";
-import { EditPiutangDialog, DeletePiutangDialog } from "@/components/piutang";
+import { DeletePiutangDialog } from "@/components/piutang";
 
 type LoanItem = {
   id: string;
@@ -18,6 +18,15 @@ type LoanItem = {
     jumlahDipotong: number | string;
     pakaiUangPribadi: boolean;
     sisaSaldoSetelah: number | string;
+    keterangan?: string | null;
+  }>;
+  penambahan?: Array<{
+    id: string;
+    tanggal?: string;
+    createdAt?: string;
+    jumlahDitambah: number | string;
+    sisaSaldoSetelah: number | string;
+    keterangan?: string | null;
   }>;
 };
 
@@ -27,8 +36,67 @@ type LoansTabProps = {
 };
 
 export function LoansTab({ loans, onRefresh }: LoansTabProps) {
-  const [editingLoan, setEditingLoan] = useState<LoanItem | null>(null);
   const [deletingLoan, setDeletingLoan] = useState<LoanItem | null>(null);
+
+  const ledgerByLoanId = useMemo(() => {
+    const map: Record<
+      string,
+      Array<{
+        key: string;
+        kind: "DEBIT" | "KREDIT";
+        dateKey: string;
+        createdMs: number;
+        tanggalDisplay: string;
+        nominal: number;
+        metode: string;
+        keterangan: string;
+        sisaSaldoSetelah: number;
+      }>
+    > = {};
+
+    for (const loan of loans) {
+      const debits = (loan.penambahan || []).map((p) => {
+        const tgl = p.tanggal || p.createdAt || "";
+        return {
+          key: `debit-${p.id}`,
+          kind: "DEBIT" as const,
+          dateKey: tgl ? new Date(tgl).toISOString().slice(0, 10) : "",
+          createdMs: p.createdAt ? new Date(p.createdAt).getTime() : 0,
+          tanggalDisplay: tgl,
+          nominal: Number(p.jumlahDitambah || 0),
+          metode: "Piutang masuk (Debit)",
+          keterangan: p.keterangan || "-",
+          sisaSaldoSetelah: Number(p.sisaSaldoSetelah || 0),
+        };
+      });
+
+      const credits = (loan.cicilan || []).map((c) => {
+        const tgl = c.tanggal || c.createdAt || "";
+        return {
+          key: `kredit-${c.id}`,
+          kind: "KREDIT" as const,
+          dateKey: tgl ? new Date(tgl).toISOString().slice(0, 10) : "",
+          createdMs: c.createdAt ? new Date(c.createdAt).getTime() : 0,
+          tanggalDisplay: tgl,
+          nominal: Number(c.jumlahDipotong || 0),
+          metode: c.pakaiUangPribadi ? "Uang pribadi (Kredit)" : "Slip gaji (Kredit)",
+          keterangan: c.keterangan || "-",
+          sisaSaldoSetelah: Number(c.sisaSaldoSetelah || 0),
+        };
+      });
+
+      const merged = [...debits, ...credits].sort((a, b) => {
+        if (a.dateKey !== b.dateKey) return b.dateKey.localeCompare(a.dateKey);
+        if (a.createdMs !== b.createdMs) return b.createdMs - a.createdMs;
+        if (a.kind !== b.kind) return a.kind === "KREDIT" ? -1 : 1;
+        return b.key.localeCompare(a.key);
+      });
+
+      map[loan.id] = merged;
+    }
+
+    return map;
+  }, [loans]);
 
   return (
     <>
@@ -36,8 +104,8 @@ export function LoansTab({ loans, onRefresh }: LoansTabProps) {
         {loans.length === 0 ? (
           <BentoTile
             span={12}
-            title="Riwayat piutang & cicilan"
-            subtitle="Daftar riwayat pinjaman serta log pemotongan gaji / pembayaran pribadi"
+            title="Riwayat piutang & mutasi"
+            subtitle="Daftar riwayat pinjaman serta log piutang masuk (Debit) dan pembayaran (Kredit)"
           >
             <EmptyState
               title="Belum ada riwayat piutang"
@@ -47,6 +115,11 @@ export function LoansTab({ loans, onRefresh }: LoansTabProps) {
         ) : (
           loans.map((loan, idx) => {
             const isAktif = loan.aktif;
+            const totalMasuk = (loan.penambahan || []).reduce(
+              (s, p) => s + Number(p.jumlahDitambah || 0),
+              0
+            );
+            const entries = ledgerByLoanId[loan.id] || [];
             return (
               <BentoTile
                 key={`loan-${loan.id}`}
@@ -59,7 +132,7 @@ export function LoansTab({ loans, onRefresh }: LoansTabProps) {
                     month: "long",
                     year: "numeric",
                   }
-                )}`}
+                )}${totalMasuk > 0 ? ` · Total piutang masuk: +Rp ${totalMasuk.toLocaleString("id-ID")}` : ""}`}
                 topRight={
                   <div className="hrd-actions">
                     {isAktif ? (
@@ -67,13 +140,6 @@ export function LoansTab({ loans, onRefresh }: LoansTabProps) {
                     ) : (
                       <StatusText tone="ok">Lunas / non-aktif</StatusText>
                     )}
-                    <button
-                      type="button"
-                      className="hrd-btn sm"
-                      onClick={() => setEditingLoan(loan)}
-                    >
-                      Edit
-                    </button>
                     <button
                       type="button"
                       className="hrd-btn sm danger"
@@ -120,38 +186,51 @@ export function LoansTab({ loans, onRefresh }: LoansTabProps) {
                       <thead>
                         <tr>
                           <th>Tanggal</th>
-                          <th className="right">Jumlah potong/bayar</th>
-                          <th>Metode pembayaran</th>
-                          <th className="right">Sisa saldo setelahnya</th>
+                          <th className="right">Nominal mutasi</th>
+                          <th>Jenis / metode</th>
+                          <th>Keterangan</th>
+                          <th className="right">Saldo setelahnya</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {!loan.cicilan || loan.cicilan.length === 0 ? (
+                        {entries.length === 0 ? (
                           <tr className="empty-row">
-                            <td colSpan={4}>Belum ada pembayaran cicilan dicatat.</td>
+                            <td colSpan={5}>Belum ada mutasi piutang atau cicilan dicatat.</td>
                           </tr>
                         ) : (
-                          loan.cicilan.map((c: any) => (
-                            <tr key={`cicilan-${c.id}`}>
+                          entries.map((entry) => (
+                            <tr key={entry.key}>
                               <td>
-                                {new Date(
-                                  c.tanggal || c.createdAt
-                                ).toLocaleDateString("id-ID", {
+                                {new Date(entry.tanggalDisplay).toLocaleDateString("id-ID", {
                                   day: "2-digit",
                                   month: "short",
                                   year: "numeric",
                                 })}
                               </td>
-                              <td className="right strong">
-                                Rp {Number(c.jumlahDipotong).toLocaleString("id-ID")}
+                              <td
+                                className={`right strong tabular-nums ${
+                                  entry.kind === "DEBIT"
+                                    ? "text-[var(--warn)]"
+                                    : "text-[var(--ok)]"
+                                }`}
+                              >
+                                {entry.kind === "DEBIT" ? "+" : "-"}Rp{" "}
+                                {entry.nominal.toLocaleString("id-ID")}
                               </td>
                               <td>
-                                <Tag>
-                                  {c.pakaiUangPribadi ? "Uang pribadi" : "Slip gaji"}
+                                <Tag
+                                  className={
+                                    entry.kind === "DEBIT"
+                                      ? "border-[var(--warn)] text-[var(--warn)]"
+                                      : undefined
+                                  }
+                                >
+                                  {entry.metode}
                                 </Tag>
                               </td>
-                              <td className="right strong">
-                                Rp {Number(c.sisaSaldoSetelah).toLocaleString("id-ID")}
+                              <td className="dim">{entry.keterangan}</td>
+                              <td className="right strong tabular-nums">
+                                Rp {entry.sisaSaldoSetelah.toLocaleString("id-ID")}
                               </td>
                             </tr>
                           ))
@@ -165,16 +244,6 @@ export function LoansTab({ loans, onRefresh }: LoansTabProps) {
           })
         )}
       </BentoGrid>
-
-      <EditPiutangDialog
-        open={Boolean(editingLoan)}
-        onOpenChange={(open) => !open && setEditingLoan(null)}
-        piutang={editingLoan}
-        onSuccess={() => {
-          setEditingLoan(null);
-          onRefresh();
-        }}
-      />
 
       <DeletePiutangDialog
         open={Boolean(deletingLoan)}

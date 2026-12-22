@@ -299,6 +299,7 @@ export default function GaleriPage() {
   const [files, setFiles] = useState<File[]>([]);
   const [thumbnail, setThumbnail] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState("");
 
   useEffect(() => {
     if (!lokasi && session?.user?.lokasi) {
@@ -346,7 +347,13 @@ export default function GaleriPage() {
 
       const filesToUpload = activeTab === "VIDEO" ? files.slice(0, 1) : files;
 
-      for (const currentFile of filesToUpload) {
+      for (let i = 0; i < filesToUpload.length; i += 1) {
+        const currentFile = filesToUpload[i];
+        setUploadStatus(
+          filesToUpload.length > 1
+            ? `Mengupload ${i + 1}/${filesToUpload.length} (0%)...`
+            : "Mengupload 0%..."
+        );
         await galleryAPI.upload({
           judul: selectedUploadTitle,
           label: normalizedLabel || undefined,
@@ -354,6 +361,15 @@ export default function GaleriPage() {
           lokasi: (lokasi || undefined) as Lokasi | undefined,
           file: currentFile,
           thumbnail: activeTab === "VIDEO" ? thumbnail || undefined : undefined,
+          onProgress: (pct) => {
+            setUploadStatus(
+              filesToUpload.length > 1
+                ? `Mengupload ${i + 1}/${filesToUpload.length} (${pct}%)...`
+                : pct >= 100
+                  ? "Menyimpan..."
+                  : `Mengupload ${pct}%...`
+            );
+          },
         });
       }
 
@@ -372,6 +388,7 @@ export default function GaleriPage() {
       setError(err instanceof Error ? err.message : "Upload gagal");
     } finally {
       setUploading(false);
+      setUploadStatus("");
     }
   };
 
@@ -598,7 +615,7 @@ export default function GaleriPage() {
                   disabled={uploading}
                 >
                   {uploading
-                    ? "Mengupload..."
+                    ? uploadStatus || "Mengupload..."
                     : `Upload ${activeTab === "FOTO" ? "foto" : "video"}`}
                 </button>
               </div>

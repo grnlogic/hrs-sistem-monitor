@@ -94,6 +94,7 @@ export const attendanceAPI = {
         keterangan?: string | null
         isLembur?: boolean
         hariEfektif?: number | string
+        lokasi?: string | null
       }>
       total: number
     }>

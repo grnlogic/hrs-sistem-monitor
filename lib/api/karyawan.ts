@@ -1,4 +1,5 @@
-import { apiRequest, API_BASE_URL, API_ORIGIN, API_TIMEOUT, getAuthToken, type CompanyFilter } from "./core"
+import { apiRequest, API_BASE_URL, API_ORIGIN, API_TIMEOUT, UPLOAD_TIMEOUT_MS, getAuthToken, uploadFormDataWithProgress, type CompanyFilter } from "./core"
+import { compressImageFile } from "@/lib/image-compress"
 
 // Helper for requests that need to handle plain text responses
 const fetchWithTextFallback = async (url: string, options: RequestInit) => {
@@ -135,39 +136,28 @@ export const employeeAPI = {
     })
   },
 
-  uploadFoto: async (id: string, file: File) => {
+  uploadFoto: async (
+    id: string,
+    file: File,
+    options?: { onProgress?: (percent: number) => void }
+  ) => {
     const token = getAuthToken()
+    const { file: finalFile } = await compressImageFile(file, {
+      maxDimension: 1200,
+      maxSizeBytes: 600 * 1024,
+      minCompressThresholdBytes: 250 * 1024,
+    })
     const formData = new FormData()
-    formData.append('foto', file)
-    
-    const controller = new AbortController()
-    const timeoutId = setTimeout(() => controller.abort(), API_TIMEOUT)
+    formData.append('foto', finalFile)
 
-    try {
-      const response = await fetch(`${API_BASE_URL}/karyawan/${id}/upload-foto`, {
-        method: "POST",
-        headers: {
-          ...(token && { Authorization: `Bearer ${token}` }),
-        },
-        body: formData,
-        signal: controller.signal,
-      })
-
-      clearTimeout(timeoutId)
-
-      if (!response.ok) {
-        const errorData = await response.text()
-        throw new Error(errorData || `HTTP error! status: ${response.status}`)
-      }
-
-      return await response.text()
-    } catch (error) {
-      clearTimeout(timeoutId)
-      if (error instanceof Error && error.name === 'AbortError') {
-        throw new Error(`Request timeout after ${API_TIMEOUT}ms`)
-      }
-      throw error
-    }
+    return uploadFormDataWithProgress<string>({
+      url: `${API_BASE_URL}/karyawan/${id}/upload-foto`,
+      formData,
+      token,
+      timeoutMs: UPLOAD_TIMEOUT_MS,
+      responseType: "text",
+      onProgress: options?.onProgress,
+    })
   },
 
   getFotoUrl: (id: string) => `${API_BASE_URL}/karyawan/${id}/foto`,
@@ -179,34 +169,28 @@ export const employeeAPI = {
       body: JSON.stringify(data),
     }),
 
-  uploadPkbDokumen: async (id: string, file: File) => {
+  uploadPkbDokumen: async (
+    id: string,
+    file: File,
+    options?: { onProgress?: (percent: number) => void }
+  ) => {
     const token = getAuthToken();
+    const { file: finalFile } = await compressImageFile(file, {
+      maxDimension: 1600,
+      maxSizeBytes: 900 * 1024,
+      minCompressThresholdBytes: 350 * 1024,
+    });
     const formData = new FormData();
-    formData.append("dokumen", file);
+    formData.append("dokumen", finalFile);
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 60000);
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/karyawan/${id}/pkb/upload-dokumen`, {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: formData,
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-      if (!response.ok) {
-        const err = await response.text();
-        throw new Error(err || `HTTP ${response.status}`);
-      }
-      return response.json();
-    } catch (error) {
-      clearTimeout(timeoutId);
-      if (error instanceof Error && error.name === "AbortError") {
-        throw new Error("Request timeout");
-      }
-      throw error;
-    }
+    return uploadFormDataWithProgress({
+      url: `${API_BASE_URL}/karyawan/${id}/pkb/upload-dokumen`,
+      formData,
+      token,
+      timeoutMs: UPLOAD_TIMEOUT_MS,
+      responseType: "json",
+      onProgress: options?.onProgress,
+    });
   },
 
   getFiles: (id: string) => apiRequest(`/karyawan/${id}/files`),
@@ -222,38 +206,29 @@ export const employeeAPI = {
       kategori: string;
       judul?: string;
       catatan?: string;
+      onProgress?: (percent: number) => void;
     }
   ) => {
     const token = getAuthToken();
+    const { file: finalFile } = await compressImageFile(payload.file, {
+      maxDimension: 1600,
+      maxSizeBytes: 900 * 1024,
+      minCompressThresholdBytes: 350 * 1024,
+    });
     const formData = new FormData();
-    formData.append("file", payload.file);
+    formData.append("file", finalFile);
     formData.append("kategori", payload.kategori);
     if (payload.judul) formData.append("judul", payload.judul);
     if (payload.catatan) formData.append("catatan", payload.catatan);
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 60000);
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/karyawan/${id}/dokumen`, {
-        method: "POST",
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        body: formData,
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-      if (!response.ok) {
-        const err = await response.json().catch(() => null);
-        throw new Error(err?.error || err?.message || `HTTP ${response.status}`);
-      }
-      return response.json();
-    } catch (error) {
-      clearTimeout(timeoutId);
-      if (error instanceof Error && error.name === "AbortError") {
-        throw new Error("Request timeout");
-      }
-      throw error;
-    }
+    return uploadFormDataWithProgress({
+      url: `${API_BASE_URL}/karyawan/${id}/dokumen`,
+      formData,
+      token,
+      timeoutMs: UPLOAD_TIMEOUT_MS,
+      responseType: "json",
+      onProgress: payload.onProgress,
+    });
   },
 
   deleteDokumen: (id: string, dokumenId: string) =>

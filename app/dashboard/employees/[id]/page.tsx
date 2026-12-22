@@ -31,7 +31,7 @@ import { LoansTab } from "./_components/loans-tab";
 import { EmployeeProfileCard } from "./_components/employee-profile-card";
 import { CropModal } from "./_components/crop-modal";
 import { FilePreviewModal } from "./_components/file-preview-modal";
-import { determineSubStatus, getSalaryEffectiveLocation } from "./_components/utils";
+import { getSalaryEffectiveLocation } from "./_components/utils";
 
 // Aspect ratio untuk foto profil (1:1 square)
 const ASPECT_RATIO = 1;
@@ -103,10 +103,12 @@ export default function EmployeeDetailPage() {
   const [avatarSrc, setAvatarSrc] = useState<string>(HUMAN_FALLBACK_AVATAR);
 
   useEffect(() => {
+    let cancelled = false;
+    let activeBlobUrl: string | null = null;
+
     if (employee?.avatar) {
       const token = localStorage.getItem("token");
       if (token) {
-        // Load foto dengan fetch dan token
         fetch(employee.avatar, {
           cache: "no-store",
           headers: {
@@ -120,11 +122,12 @@ export default function EmployeeDetailPage() {
             throw new Error(`HTTP ${response.status}`);
           })
           .then((blob) => {
-            const imageUrl = URL.createObjectURL(blob);
-            setAvatarSrc(imageUrl);
-            console.log("Foto berhasil dimuat dengan authentication");
+            if (cancelled) return;
+            activeBlobUrl = URL.createObjectURL(blob);
+            setAvatarSrc(activeBlobUrl);
           })
           .catch((error) => {
+            if (cancelled) return;
             console.error("Gagal memuat foto:", error);
             setAvatarSrc(HUMAN_FALLBACK_AVATAR);
           });
@@ -134,9 +137,16 @@ export default function EmployeeDetailPage() {
     } else {
       setAvatarSrc(HUMAN_FALLBACK_AVATAR);
     }
+
+    return () => {
+      cancelled = true;
+      if (activeBlobUrl) {
+        URL.revokeObjectURL(activeBlobUrl);
+      }
+    };
   }, [employee?.avatar]);
 
-  // Function untuk crop foto
+  // Function untuk crop foto (batasi dimensi maksimal 800px agar ringan)
   const getCroppedImg = (
     image: HTMLImageElement,
     crop: PixelCrop
@@ -150,22 +160,28 @@ export default function EmployeeDetailPage() {
 
     const scaleX = image.naturalWidth / image.width;
     const scaleY = image.naturalHeight / image.height;
+    const maxCropSide = 800;
+    const srcW = Math.max(1, crop.width * scaleX);
+    const srcH = Math.max(1, crop.height * scaleY);
+    const scaleOut = Math.min(1, maxCropSide / Math.max(srcW, srcH));
 
-    canvas.width = crop.width;
-    canvas.height = crop.height;
+    canvas.width = Math.max(1, Math.round(srcW * scaleOut));
+    canvas.height = Math.max(1, Math.round(srcH * scaleOut));
 
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingQuality = "high";
 
     ctx.drawImage(
       image,
       crop.x * scaleX,
       crop.y * scaleY,
-      crop.width * scaleX,
-      crop.height * scaleY,
+      srcW,
+      srcH,
       0,
       0,
-      crop.width,
-      crop.height
+      canvas.width,
+      canvas.height
     );
 
     return new Promise((resolve) => {
@@ -176,7 +192,7 @@ export default function EmployeeDetailPage() {
           }
         },
         "image/jpeg",
-        0.9
+        0.82
       );
     });
   };
@@ -260,13 +276,30 @@ export default function EmployeeDetailPage() {
   const fetchEmployee = useCallback(async () => {
     try {
       setLoading(true);
+      setFilesLoading(true);
       const id =
         typeof params.id === "string"
           ? params.id
           : Array.isArray(params.id)
           ? params.id[0]
           : "";
-      const data = await employeeAPI.getById(id);
+
+      // Jalankan 4 request secara paralel agar tidak terjadi waterfall di browser
+      const [data, izinSakitResponse, leaveInfoData, filesData] = await Promise.all([
+        employeeAPI.getById(id),
+        attendanceAPI.getIzinSakitByEmployee(String(id)).catch((err) => {
+          console.error("Gagal mengambil riwayat izin/sakit:", err);
+          return null;
+        }),
+        leaveAPI.getEmployeeLeaveInfo(id).catch((err) => {
+          console.error("Gagal mengambil informasi cuti:", err);
+          return null;
+        }),
+        employeeAPI.getFiles(id).catch((err) => {
+          console.error("Gagal mengambil daftar file:", err);
+          return null;
+        }),
+      ]);
 
       // Ambil data utama dari data.karyawan
       let karyawan = data.karyawan;
@@ -283,9 +316,6 @@ export default function EmployeeDetailPage() {
       );
       const absensi = (data.absensi || []).filter(
         (a: any) => String(a.karyawan?.id) === String(id)
-      );
-      const gaji = (data.gaji || []).filter(
-        (g: any) => String(g.karyawan?.id) === String(id)
       );
 
       // Mapping data karyawan
@@ -308,19 +338,11 @@ export default function EmployeeDetailPage() {
         email: karyawan.email || "-",
         address: karyawan.alamat || karyawan.address || "-",
         birthDate: karyawan.tanggalLahir || karyawan.birthDate || null,
-        // Debug: log foto profil dari database
-        avatar: (() => {
-          console.log("Foto profil dari DB:", karyawan.fotoProfil);
-          if (karyawan.fotoProfil) {
-            const fotoUrl = `${getFotoUrl(
-              karyawan.id.toString()
-            )}?v=${encodeURIComponent(String(karyawan.fotoProfil))}`;
-            console.log("Generated foto URL:", fotoUrl);
-            return fotoUrl;
-          }
-          console.log("Tidak ada foto profil");
-          return null;
-        })(),
+        avatar: karyawan.fotoProfil
+          ? `${getFotoUrl(karyawan.id.toString())}?v=${encodeURIComponent(
+              String(karyawan.fotoProfil)
+            )}`
+          : null,
         salary: Number(karyawan.gajiPerBulan || 0) > 0
           ? `Rp ${Number(karyawan.gajiPerBulan).toLocaleString("id-ID")} / bulan`
           : Number(karyawan.gajiPerHari || 0) > 0
@@ -346,15 +368,9 @@ export default function EmployeeDetailPage() {
       );
       setLoans(data.piutang || []);
       setAttendanceHistory(absensi);
-
-      try {
-        const izinSakitResponse = await attendanceAPI.getIzinSakitByEmployee(String(id));
-        setIzinSakitHistory(Array.isArray(izinSakitResponse?.data) ? izinSakitResponse.data : []);
-      } catch (err) {
-        console.error("Gagal mengambil riwayat izin/sakit:", err);
-        setIzinSakitHistory([]);
-      }
-
+      setIzinSakitHistory(
+        Array.isArray(izinSakitResponse?.data) ? izinSakitResponse.data : []
+      );
       setLeaveHistory(
         cuti.map((c: any) => ({
           ...c,
@@ -367,30 +383,12 @@ export default function EmployeeDetailPage() {
           karyawan: undefined,
         }))
       );
-
-      // Ambil informasi cuti karyawan
-      try {
-        const leaveInfoData = await leaveAPI.getEmployeeLeaveInfo(id);
-        setLeaveInfo(leaveInfoData);
-      } catch (err) {
-        console.error("Gagal mengambil informasi cuti:", err);
-        setLeaveInfo(null);
-      }
-
-      // Ambil daftar file yang sudah di-upload
-      try {
-        setFilesLoading(true);
-        const filesData = await employeeAPI.getFiles(id);
-        setUploadedFiles(filesData.files || []);
-      } catch (err) {
-        console.error("Gagal mengambil daftar file:", err);
-        setUploadedFiles([]);
-      } finally {
-        setFilesLoading(false);
-      }
+      setLeaveInfo(leaveInfoData);
+      setUploadedFiles(filesData?.files || []);
     } catch (err) {
       setError("Gagal memuat data karyawan");
     } finally {
+      setFilesLoading(false);
       setLoading(false);
     }
   }, [params.id]);
@@ -515,14 +513,6 @@ export default function EmployeeDetailPage() {
       return true;
     });
   }, [salaryHistory, salaryRangeStart, salaryRangeEnd, salaryLocationFilter]);
-
-  const filteredIzinSakitHistory = useMemo(() => {
-    if (izinSakitFilter === "all") return izinSakitHistory;
-    return izinSakitHistory.filter((item) => {
-      const sub = determineSubStatus(item?.status, item?.keterangan || item?.notes);
-      return sub === izinSakitFilter;
-    });
-  }, [izinSakitFilter, izinSakitHistory]);
 
   if (loading) {
     return <LoadingSkeleton variant="detail" />;
@@ -706,9 +696,9 @@ export default function EmployeeDetailPage() {
       {activeTab === "izin-sakit" && (
         <IzinSakitTab
           izinSakitHistory={izinSakitHistory}
-          filteredIzinSakitHistory={filteredIzinSakitHistory}
           izinSakitFilter={izinSakitFilter}
           setIzinSakitFilter={setIzinSakitFilter}
+          lokasiDefault={employee?.lokasiDefault || employee?._rawKaryawan?.lokasiDefault}
         />
       )}
 

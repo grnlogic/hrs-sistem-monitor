@@ -13,6 +13,7 @@ const getApiBaseUrl = () => {
 
 export const API_BASE_URL = getApiBaseUrl()
 export const API_TIMEOUT = parseInt(process.env.NEXT_PUBLIC_API_TIMEOUT || "30000")
+export const UPLOAD_TIMEOUT_MS = parseInt(process.env.NEXT_PUBLIC_UPLOAD_TIMEOUT || "180000")
 export const API_RETRY_ATTEMPTS = parseInt(process.env.NEXT_PUBLIC_API_RETRY_ATTEMPTS || "3")
 export const API_ORIGIN = API_BASE_URL.endsWith("/api") ? API_BASE_URL.slice(0, -4) : API_BASE_URL
 
@@ -119,4 +120,104 @@ export const apiRequest = async (endpoint: string, options: RequestInit = {}, co
     }
     throw error
   }
+}
+
+export interface UploadFormDataOptions {
+  url: string
+  formData: FormData
+  token?: string | null
+  timeoutMs?: number
+  responseType?: "json" | "text"
+  onProgress?: (percent: number) => void
+}
+
+/**
+ * Mengunggah FormData via XMLHttpRequest agar mendukung progres upload (%)
+ * dan timeout lebih panjang tanpa terpotong AbortController 30s.
+ */
+export function uploadFormDataWithProgress<T = any>({
+  url,
+  formData,
+  token,
+  timeoutMs = UPLOAD_TIMEOUT_MS,
+  responseType = "json",
+  onProgress,
+}: UploadFormDataOptions): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open("POST", url, true)
+    xhr.timeout = timeoutMs
+
+    if (token) {
+      xhr.setRequestHeader("Authorization", `Bearer ${token}`)
+    }
+
+    if (onProgress) {
+      onProgress(0)
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          const pct = Math.min(99, Math.round((event.loaded / event.total) * 100))
+          onProgress(pct)
+        }
+      }
+    }
+
+    xhr.onload = () => {
+      if (onProgress && xhr.status >= 200 && xhr.status < 300) {
+        onProgress(100)
+      }
+
+      if (xhr.status === 401) {
+        removeAuthToken()
+        if (typeof window !== "undefined" && window.location.pathname !== "/") {
+          window.location.replace("/")
+        }
+        reject(new Error("Unauthorized access"))
+        return
+      }
+
+      const rawText = xhr.responseText || ""
+      if (xhr.status < 200 || xhr.status >= 300) {
+        let message = ""
+        try {
+          const parsed = JSON.parse(rawText)
+          message = parsed?.error || parsed?.message || ""
+        } catch {
+          message = rawText.trim()
+        }
+        reject(new Error(message || `HTTP error! status: ${xhr.status}`))
+        return
+      }
+
+      if (responseType === "text") {
+        resolve(rawText as unknown as T)
+        return
+      }
+
+      try {
+        resolve((rawText ? JSON.parse(rawText) : {}) as T)
+      } catch {
+        resolve(rawText as unknown as T)
+      }
+    }
+
+    xhr.ontimeout = () => {
+      const seconds = Math.round(timeoutMs / 1000)
+      reject(
+        new Error(
+          `Request timeout setelah ${seconds} detik. Periksa koneksi jaringan atau perkecil ukuran file.`
+        )
+      )
+    }
+
+    xhr.onerror = () => {
+      reject(new Error("Gagal terhubung ke server saat mengunggah file."))
+    }
+
+    xhr.onabort = () => {
+      reject(new Error("Upload dibatalkan."))
+    }
+
+    xhr.send(formData)
+  })
 }
