@@ -47,6 +47,39 @@ export const leaveAPI = {
     })
   },
 
+  endEarly: async (
+    id: string,
+    data: { tanggalMasukKembali: string; catatan?: string }
+  ) => {
+    return apiRequest(`/cuti/${id}/akhiri-lebih-awal`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    }) as Promise<{
+      message: string;
+      cuti: {
+        id: string;
+        karyawanId: string;
+        tanggalMulai: string;
+        tanggalSelesai: string;
+        jumlahHari: number;
+        status: string;
+        keterangan?: string | null;
+        alasan?: string | null;
+      };
+      cancelledFull: boolean;
+      tanggalMasukKembali: string;
+      updatedQuota: {
+        tahun: number;
+        jatahAwal: number;
+        terpakai: number;
+        sisa: number;
+        returnedDays: number;
+      } | null;
+      existingAbsensiCount: number;
+      existingAbsensiDates: Array<{ id: string; tanggal: string; status: string }>;
+    }>
+  },
+
   getEmployeeLeaveInfo: async (karyawanId: string) => {
     return apiRequest(`/cuti/karyawan/${karyawanId}/jumlah-tahun-ini`)
   },

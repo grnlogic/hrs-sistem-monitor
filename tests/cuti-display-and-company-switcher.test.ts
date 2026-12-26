@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   getActiveLeaveCountdown,
   getLeaveCountdownForRecord,
+  getLeaveScheduleProgress,
   getTodayWibDateStr,
+  isAnnualLeaveType,
 } from "@/lib/cuti-display";
 import { getCompanySwitcherOptions } from "@/components/layout/company-switcher";
 
@@ -81,6 +83,38 @@ describe("cuti-display helper (Point 7)", () => {
     );
     expect(active?.remainingDays).toBe(2);
     expect(active?.label).toBe("Sedang cuti · sisa 2 hari lagi s/d 20/12/2026");
+  });
+
+  it("getLeaveScheduleProgress menghitung sisa hari cuti melahirkan berjalan dan berkurang tiap hari berikutnya", () => {
+    const melahirkan = {
+      status: "APPROVED",
+      jenisCuti: "CUTI_MELAHIRKAN",
+      tanggalMulai: "2026-10-05T00:00:00.000Z",
+      tanggalSelesai: "2027-01-05T00:00:00.000Z",
+    };
+
+    const day1 = getLeaveScheduleProgress(
+      melahirkan,
+      new Date("2026-12-26T06:00:00.000Z") // 13:00 WIB 26 Des 2026
+    );
+    expect(day1?.phase).toBe("ACTIVE");
+    expect(day1?.totalDays).toBe(93);
+    expect(day1?.remainingDays).toBe(10);
+    expect(day1?.endDateFormatted).toBe("05/01/2027");
+
+    // Besoknya (27 Des 2026) sisa hari berkurang 1 secara otomatis
+    const tomorrow = getLeaveScheduleProgress(
+      melahirkan,
+      new Date("2026-12-27T06:00:00.000Z")
+    );
+    expect(tomorrow?.phase).toBe("ACTIVE");
+    expect(tomorrow?.remainingDays).toBe(9);
+    expect(tomorrow!.remainingPercent).toBeLessThan(day1!.remainingPercent);
+
+    expect(isAnnualLeaveType("CUTI_TAHUNAN")).toBe(true);
+    expect(isAnnualLeaveType("Cuti Tahunan")).toBe(true);
+    expect(isAnnualLeaveType("CUTI_MELAHIRKAN")).toBe(false);
+    expect(isAnnualLeaveType("CUTI_LAINNYA")).toBe(false);
   });
 });
 

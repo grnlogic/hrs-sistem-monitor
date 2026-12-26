@@ -96,3 +96,128 @@ export function getActiveLeaveCountdown(
 
   return activeItems[0] || null;
 }
+
+export function isAnnualLeaveType(jenisCuti: unknown): boolean {
+  const norm = String(jenisCuti || "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, "_");
+  return (
+    norm === "CUTI_TAHUNAN" ||
+    norm === "TAHUNAN" ||
+    norm === "CUTI_TAHUNANAN"
+  );
+}
+
+export function getLeaveTotalCalendarDays(leave: {
+  tanggalMulai?: unknown;
+  tanggalSelesai?: unknown;
+}): number {
+  const startKey = toLeaveDateKey(leave?.tanggalMulai);
+  const endKey = toLeaveDateKey(leave?.tanggalSelesai);
+  if (!startKey || !endKey) return 0;
+  return Math.max(
+    1,
+    Math.round((toUtcDayMs(endKey) - toUtcDayMs(startKey)) / 86400000) + 1
+  );
+}
+
+export type LeaveScheduleProgress = {
+  phase: "ACTIVE" | "UPCOMING" | "ENDED" | "INACTIVE";
+  startKey: string;
+  endKey: string;
+  endDateFormatted: string;
+  totalDays: number;
+  remainingDays: number;
+  daysUntilStart: number;
+  remainingPercent: number;
+};
+
+/**
+ * Menghitung sisa hari cuti berjalan (untuk Cuti Melahirkan, Cuti Tahunan, maupun Cuti Lainnya)
+ * secara dinamis berdasarkan tanggal hari ini (WIB). Besok otomatis berkurang 1 hari.
+ */
+export function getLeaveScheduleProgress(
+  leave: {
+    status?: unknown;
+    tanggalMulai?: unknown;
+    tanggalSelesai?: unknown;
+  },
+  now: Date = new Date()
+): LeaveScheduleProgress | null {
+  const startKey = toLeaveDateKey(leave?.tanggalMulai);
+  const endKey = toLeaveDateKey(leave?.tanggalSelesai);
+  if (!startKey || !endKey) return null;
+
+  const totalDays = Math.max(
+    1,
+    Math.round((toUtcDayMs(endKey) - toUtcDayMs(startKey)) / 86400000) + 1
+  );
+  const endDateFormatted = formatDateDdMmYyyy(endKey);
+
+  if (!isApprovedLeaveStatus(leave?.status)) {
+    return {
+      phase: "INACTIVE",
+      startKey,
+      endKey,
+      endDateFormatted,
+      totalDays,
+      remainingDays: 0,
+      daysUntilStart: 0,
+      remainingPercent: 0,
+    };
+  }
+
+  const todayKey = getTodayWibDateStr(now);
+
+  if (todayKey < startKey) {
+    const daysUntilStart = Math.max(
+      1,
+      Math.round((toUtcDayMs(startKey) - toUtcDayMs(todayKey)) / 86400000)
+    );
+    return {
+      phase: "UPCOMING",
+      startKey,
+      endKey,
+      endDateFormatted,
+      totalDays,
+      remainingDays: totalDays,
+      daysUntilStart,
+      remainingPercent: 100,
+    };
+  }
+
+  if (todayKey > endKey) {
+    return {
+      phase: "ENDED",
+      startKey,
+      endKey,
+      endDateFormatted,
+      totalDays,
+      remainingDays: 0,
+      daysUntilStart: 0,
+      remainingPercent: 0,
+    };
+  }
+
+  const remainingDays = Math.max(
+    0,
+    Math.round((toUtcDayMs(endKey) - toUtcDayMs(todayKey)) / 86400000)
+  );
+  const spanDays = Math.max(1, totalDays - 1);
+  const remainingPercent =
+    totalDays <= 1
+      ? 100
+      : Math.max(0, Math.min(100, Math.round((remainingDays / spanDays) * 100)));
+
+  return {
+    phase: "ACTIVE",
+    startKey,
+    endKey,
+    endDateFormatted,
+    totalDays,
+    remainingDays,
+    daysUntilStart: 0,
+    remainingPercent,
+  };
+}
